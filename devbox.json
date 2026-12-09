@@ -1,0 +1,16 @@
+{
+  "$schema": "https://raw.githubusercontent.com/jetify-com/devbox/refs/heads/main/.schema/devbox.schema.json",
+  "packages": [
+    "gotools@0.53.0",
+    "just@1.59.0",
+    "go@1.27.4",
+    "markdownlint-cli@0.50.1",
+    "cspell@10.5.2",
+    "golangci-lint@2.15.0"
+  ],
+  "shell": {
+    "init_hook": [
+      "export GOROOT=$(go env GOROOT)"
+    ]
+  }
+}
