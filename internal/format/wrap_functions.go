@@ -12,7 +12,9 @@ import (
 
 const lineLimit = 120
 
-func wrapFunctions(s source) []edit {
+type wrapFunctionsRule struct{}
+
+func (r wrapFunctionsRule) edits(s source) []edit {
 	var inlineCallStarts []token.Pos
 	for node := range ast.Preorder(s.tree) {
 		// A later call can shorten its opening line only when an argument starts on that line.
@@ -32,19 +34,19 @@ func wrapFunctions(s source) []edit {
 		var changes []edit
 		switch n := node.(type) {
 		case *ast.FuncDecl:
-			changes = wrapSignature(s, n.Type, n.Body)
+			changes = r.wrapSignature(s, n.Type, n.Body)
 		case *ast.FuncLit:
-			changes = wrapSignature(s, n.Type, n.Body)
+			changes = r.wrapSignature(s, n.Type, n.Body)
 		case *ast.FuncType:
 			switch stack[len(stack)-1].(type) {
 			case *ast.FuncDecl, *ast.FuncLit:
 				return true
 			}
-			changes = wrapSignature(s, n, nil)
+			changes = r.wrapSignature(s, n, nil)
 		case *ast.CallExpr:
-			args := callArguments(n)
-			if args.needsWrap(s, callLineEnd(s, n.End(), inlineCallStarts)) {
-				changes = args.wrap(s)
+			args := r.callArguments(n)
+			if r.needsWrap(s, args, r.callLineEnd(s, n.End(), inlineCallStarts)) {
+				changes = r.wrapList(s, args)
 			}
 		}
 		if len(changes) == 0 {
@@ -58,7 +60,7 @@ func wrapFunctions(s source) []edit {
 	return edits
 }
 
-func callLineEnd(s source, callEnd token.Pos, callStarts []token.Pos) token.Pos {
+func (wrapFunctionsRule) callLineEnd(s source, callEnd token.Pos, callStarts []token.Pos) token.Pos {
 	end := s.lineEnd(s.line(callEnd))
 	if next, _ := slices.BinarySearch(callStarts, callEnd); next < len(callStarts) {
 		end = min(end, callStarts[next])
@@ -72,30 +74,35 @@ func callLineEnd(s source, callEnd token.Pos, callStarts []token.Pos) token.Pos 
 	return callEnd + token.Pos(len(bytes.TrimRight(s.between(callEnd, end), " \t\r\n")))
 }
 
-func wrapSignature(s source, sig *ast.FuncType, body *ast.BlockStmt) []edit {
+func (r wrapFunctionsRule) wrapSignature(s source, sig *ast.FuncType, body *ast.BlockStmt) []edit {
 	end := sig.End()
 	if body != nil && s.line(body.Lbrace) == s.line(end) {
 		end = body.Lbrace + 1
 	}
-	params := signatureFields(sig.Params)
-	results := signatureFields(sig.Results)
-	inline, width := compactResults(s, sig.Results, results, end)
-	if params.needsWrap(s, end) || width > lineLimit {
-		if edits := params.wrap(s); len(edits) > 0 {
+	params := r.signatureFields(sig.Params)
+	results := r.signatureFields(sig.Results)
+	inline, width := r.compactResults(s, sig.Results, results, end)
+	if r.needsWrap(s, params, end) || width > lineLimit {
+		if edits := r.wrapList(s, params); len(edits) > 0 {
 			return edits
 		}
 	}
 	if width > 0 && width <= lineLimit {
 		return []edit{inline}
 	}
-	if results.needsWrap(s, end) {
-		return results.wrap(s)
+	if r.needsWrap(s, results, end) {
+		return r.wrapList(s, results)
 	}
 	return nil
 }
 
-func compactResults(s source, fields *ast.FieldList, list argumentList, end token.Pos) (change edit, width int) {
-	if !list.separated(s) || len(s.commentsBetween(list.open, list.close)) > 0 {
+func (r wrapFunctionsRule) compactResults(
+	s source,
+	fields *ast.FieldList,
+	list argumentList,
+	end token.Pos,
+) (change edit, width int) {
+	if !r.hasLineBreaks(s, list) || len(s.commentsBetween(list.open, list.close)) > 0 {
 		return edit{}, 0
 	}
 	parts := make([]string, 0, len(fields.List))
@@ -106,8 +113,8 @@ func compactResults(s source, fields *ast.FieldList, list argumentList, end toke
 		parts = append(parts, string(s.between(field.Pos(), field.End())))
 	}
 	text := strings.Join(parts, ", ")
-	width = columns(s.lineThrough(list.open, list.open+1)) + columns([]byte(text)) +
-		columns(s.between(list.close, end))
+	width = r.columns(s.lineThrough(list.open, list.open+1)) + r.columns([]byte(text)) +
+		r.columns(s.between(list.close, end))
 	return edit{start: list.open + 1, end: list.close, text: text}, width
 }
 
@@ -121,7 +128,7 @@ type argument struct {
 	sharedType ast.Expr
 }
 
-func callArguments(call *ast.CallExpr) argumentList {
+func (wrapFunctionsRule) callArguments(call *ast.CallExpr) argumentList {
 	list := argumentList{open: call.Lparen, close: call.Rparen, items: make([]argument, len(call.Args))}
 	for i, arg := range call.Args {
 		list.items[i] = argument{start: arg.Pos(), end: arg.End()}
@@ -132,7 +139,7 @@ func callArguments(call *ast.CallExpr) argumentList {
 	return list
 }
 
-func signatureFields(fields *ast.FieldList) argumentList {
+func (wrapFunctionsRule) signatureFields(fields *ast.FieldList) argumentList {
 	if fields == nil || !fields.Opening.IsValid() {
 		return argumentList{}
 	}
@@ -152,7 +159,7 @@ func signatureFields(fields *ast.FieldList) argumentList {
 	return list
 }
 
-func (list argumentList) separated(s source) bool {
+func (wrapFunctionsRule) hasLineBreaks(s source, list argumentList) bool {
 	if len(list.items) == 0 {
 		return false
 	}
@@ -166,19 +173,20 @@ func (list argumentList) separated(s source) bool {
 	return s.line(previous) != s.line(list.close)
 }
 
-func (list argumentList) needsWrap(s source, end token.Pos) bool {
-	if list.separated(s) {
+func (r wrapFunctionsRule) needsWrap(s source, list argumentList, end token.Pos) bool {
+	if r.hasLineBreaks(s, list) {
 		return true
 	}
 	for _, item := range list.items {
-		if columns(s.lineThrough(item.start, end)) > lineLimit || columns(s.lineThrough(item.end, end)) > lineLimit {
+		if r.columns(s.lineThrough(item.start, end)) > lineLimit ||
+			r.columns(s.lineThrough(item.end, end)) > lineLimit {
 			return true
 		}
 	}
 	return false
 }
 
-func (list argumentList) wrap(s source) []edit {
+func (r wrapFunctionsRule) wrapList(s source, list argumentList) []edit {
 	if len(list.items) == 0 {
 		return nil
 	}
@@ -189,19 +197,19 @@ func (list argumentList) wrap(s source) []edit {
 			pos := item.start
 			if i == 0 {
 				pos = list.open + 1
-			} else if comma := s.commaEnd(previous, item.start); comma.IsValid() {
+			} else if comma := r.commaEnd(s, previous, item.start); comma.IsValid() {
 				pos = comma
 			}
 			edits = append(edits, edit{start: pos, end: pos, text: "\n"})
 		}
 		if item.sharedType != nil {
-			typ := s.typeWithoutComments(item.sharedType)
+			typ := r.typeWithoutComments(s, item.sharedType)
 			edits = append(edits, edit{start: item.end, end: item.end, text: " " + typ})
 		}
 		previous = item.end
 	}
 	if s.line(previous) == s.line(list.close) {
-		if !s.commaEnd(previous, list.close).IsValid() {
+		if !r.commaEnd(s, previous, list.close).IsValid() {
 			edits = append(edits, edit{start: previous, end: previous, text: ","})
 		}
 		edits = append(edits, edit{start: list.close, end: list.close, text: "\n"})
@@ -209,7 +217,7 @@ func (list argumentList) wrap(s source) []edit {
 	return edits
 }
 
-func (s source) typeWithoutComments(typ ast.Expr) string {
+func (wrapFunctionsRule) typeWithoutComments(s source, typ ast.Expr) string {
 	src := s.between(typ.Pos(), typ.End())
 	if len(s.commentsBetween(typ.Pos(), typ.End())) == 0 {
 		return string(src)
@@ -234,7 +242,7 @@ func (s source) typeWithoutComments(typ ast.Expr) string {
 	return text.String()
 }
 
-func (s source) commaEnd(start, end token.Pos) token.Pos {
+func (wrapFunctionsRule) commaEnd(s source, start, end token.Pos) token.Pos {
 	gap := s.between(start, end)
 	var scan scanner.Scanner
 	file := token.NewFileSet().AddFile("", -1, len(gap))
@@ -246,6 +254,6 @@ func (s source) commaEnd(start, end token.Pos) token.Pos {
 	return start + token.Pos(file.Offset(scan.End()))
 }
 
-func columns(line []byte) int {
+func (wrapFunctionsRule) columns(line []byte) int {
 	return utf8.RuneCount(line) + 7*bytes.Count(line, []byte{'\t'})
 }

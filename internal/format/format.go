@@ -23,12 +23,14 @@ type edit struct {
 }
 
 // A rule returns nonoverlapping edits against the current source positions.
-type rule func(source) []edit
+type rule interface {
+	edits(source) []edit
+}
 
 // Source formats a complete Go source file. It returns an error if src contains invalid Go syntax.
 func Source(src []byte) ([]byte, error) {
-	for _, apply := range []rule{wrapFunctions} {
-		formatted, err := applyRule(src, apply)
+	for _, r := range []rule{wrapFunctionsRule{}} {
+		formatted, err := applyRule(src, r)
 		if err != nil {
 			return nil, err
 		}
@@ -37,7 +39,7 @@ func Source(src []byte) ([]byte, error) {
 	return src, nil
 }
 
-func applyRule(src []byte, apply rule) ([]byte, error) {
+func applyRule(src []byte, r rule) ([]byte, error) {
 	for formatted := false; ; formatted = true {
 		files := token.NewFileSet()
 		tree, err := parser.ParseFile(files, "", src, parser.ParseComments|parser.SkipObjectResolution)
@@ -45,7 +47,7 @@ func applyRule(src []byte, apply rule) ([]byte, error) {
 			return nil, err
 		}
 		s := source{text: src, file: files.File(tree.Pos()), tree: tree}
-		edits := apply(s)
+		edits := r.edits(s)
 		if len(edits) == 0 && formatted {
 			return src, nil
 		}
