@@ -45,7 +45,7 @@ func (list delimitedList) wrap(s source) []edit {
 			alignment = append(alignment, s.reindentLines(item.start, item.end, oldIndent, itemIndent)...)
 		}
 		if item.sharedType != nil {
-			typ := s.copyType(item.sharedType, itemIndent)
+			typ := copyType(s, item.sharedType, itemIndent)
 			edits = append(edits, edit{start: item.end, end: item.end, text: " " + typ})
 		}
 		previous = item.end
@@ -65,35 +65,7 @@ func (list delimitedList) wrap(s source) []edit {
 	return append(edits, alignment...)
 }
 
-func (s source) reindentLines(start, end token.Pos, oldIndent, indent string) []edit {
-	if oldIndent == indent || s.line(start) == s.line(end) {
-		return nil
-	}
-	src := s.between(start, end)
-	var scan scanner.Scanner
-	file := token.NewFileSet().AddFile("", -1, len(src))
-	scan.Init(file, src, nil, scanner.ScanComments)
-
-	var edits []edit
-	nextLine := s.line(start) + 1
-	for pos, tok, _ := scan.Scan(); tok != token.EOF; pos, tok, _ = scan.Scan() {
-		first := start + token.Pos(file.Offset(pos))
-		last := start + token.Pos(file.Offset(scan.End())) - 1
-		if line := s.line(first); line >= nextLine {
-			lineStart := s.file.LineStart(line)
-			// A column-one comment may be a directive.
-			if (tok != token.COMMENT || first != lineStart) &&
-				bytes.HasPrefix(s.between(lineStart, first), []byte(oldIndent)) {
-				edits = append(edits, edit{start: lineStart, end: lineStart + token.Pos(len(oldIndent)), text: indent})
-			}
-		}
-		// A line inside a raw string or a block comment is part of the token.
-		nextLine = max(nextLine, s.line(max(first, last))+1)
-	}
-	return edits
-}
-
-func (s source) copyType(typ ast.Expr, indent string) string {
+func copyType(s source, typ ast.Expr, indent string) string {
 	src := s.between(typ.Pos(), typ.End())
 	if edits := s.reindentLines(typ.Pos(), typ.End(), s.indentation(typ.Pos()), indent); len(edits) > 0 {
 		src = s.applyBetween(typ.Pos(), typ.End(), edits)
@@ -143,16 +115,4 @@ func (s source) copyType(typ ast.Expr, indent string) string {
 	}
 	text.Write(src[offset:])
 	return text.String()
-}
-
-func (s source) commaEnd(start, end token.Pos) token.Pos {
-	gap := s.between(start, end)
-	var scan scanner.Scanner
-	file := token.NewFileSet().AddFile("", -1, len(gap))
-	scan.Init(file, gap, nil, 0)
-	_, tok, _ := scan.Scan()
-	if tok != token.COMMA {
-		return token.NoPos
-	}
-	return start + token.Pos(file.Offset(scan.End()))
 }
