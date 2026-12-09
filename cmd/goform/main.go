@@ -5,7 +5,7 @@ package main
 import (
 	"fmt"
 
-	"github.com/x-github-account-name/x-repo-name/pkg"
+	"github.com/nieomylnieja/goform/pkg"
 )
 
 func main() {

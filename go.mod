@@ -1,3 +1,3 @@
-module github.com/x-github-account-name/x-repo-name
+module github.com/nieomylnieja/goform
 
 go 1.27.4
