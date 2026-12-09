@@ -31,6 +31,8 @@
   ],
   "words": [
     "devbox",
+    "gofmt",
+    "goform",
     "gofumpt",
     "goimports",
     "golangci",
