@@ -6,6 +6,7 @@ import (
 	"os"
 
 	"github.com/nieomylnieja/goform/internal/format"
+	"github.com/nieomylnieja/goform/internal/lint"
 )
 
 func main() {
@@ -13,7 +14,9 @@ func main() {
 }
 
 func run(args []string) int {
-	const usage = "Usage: goform <command>\n\nCommands:\n  fmt  Format Go source files\n"
+	const usage = "Usage: goform <command>\n\nCommands:\n" +
+		"  fmt   Format Go source files\n" +
+		"  lint  Check Go packages\n"
 	if len(args) == 0 {
 		fmt.Fprint(os.Stderr, usage)
 		return 2
@@ -21,6 +24,9 @@ func run(args []string) int {
 	switch args[0] {
 	case "fmt":
 		return format.RunCommand(args[1:])
+	case "lint":
+		lint.RunCommand(args[1:])
+		return 0
 	case "-h", "--help":
 		if _, err := fmt.Fprint(os.Stdout, usage); err != nil {
 			fmt.Fprintln(os.Stderr, err)

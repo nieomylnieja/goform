@@ -12,12 +12,7 @@ import (
 )
 
 func TestFormatCommand(t *testing.T) {
-	bin := filepath.Join(t.TempDir(), "goform.exe")
-	// #nosec G204 -- The build writes to the test's temporary directory.
-	build := exec.CommandContext(t.Context(), "go", "build", "-o", bin, ".")
-	if output, err := build.CombinedOutput(); err != nil {
-		t.Fatalf("build goform: %v\n%s", err, output)
-	}
+	bin := buildGoform(t)
 
 	const input = "package example\n\n" +
 		"func formatSettings(contextName string, accountName string, organizationName string, " +
@@ -145,6 +140,46 @@ func testFormatDirectory(t *testing.T, bin, input, formatted string) {
 			t.Errorf("stdout = %q, want %q\nstderr = %q, want empty output", stdout, formatted, stderr)
 		}
 	})
+}
+
+func TestLintCommand(t *testing.T) {
+	bin := buildGoform(t)
+	fixtures, err := filepath.Abs("../../internal/lint/structassert/testdata")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GO111MODULE", "off")
+	t.Setenv("GOPATH", fixtures)
+	dir := filepath.Join(fixtures, "src", "sample")
+
+	t.Run("current package without findings", func(t *testing.T) {
+		stdout, stderr := runGoform(t, bin, dir, nil, 0, "lint")
+		if stdout != "" || stderr != "" {
+			t.Errorf("lint printed output for a clean package\nstdout: %s\nstderr: %s", stdout, stderr)
+		}
+	})
+
+	t.Run("pattern finds diagnostics in child package tests", func(t *testing.T) {
+		stdout, stderr := runGoform(t, bin, dir, nil, 3, "lint", "./...")
+		if stdout != "" {
+			t.Errorf("stdout = %q, want empty output", stdout)
+		}
+		if !strings.Contains(stderr, "checks_test.go:") ||
+			!strings.Contains(stderr, "consider comparing the whole struct in one assertion") {
+			t.Errorf("stderr = %q, want a structassert diagnostic in checks_test.go", stderr)
+		}
+	})
+}
+
+func buildGoform(t *testing.T) string {
+	t.Helper()
+	bin := filepath.Join(t.TempDir(), "goform.exe")
+	// #nosec G204 -- The build writes to the test's temporary directory.
+	build := exec.CommandContext(t.Context(), "go", "build", "-o", bin, ".")
+	if output, err := build.CombinedOutput(); err != nil {
+		t.Fatalf("build goform: %v\n%s", err, output)
+	}
+	return bin
 }
 
 func testSourceFile(t *testing.T, input string, hardLink bool) (file, path string) {

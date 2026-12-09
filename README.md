@@ -34,3 +34,14 @@ Use `-w` to save the formatted source to the source files.
 goform fmt -w example.go
 goform fmt -w .
 ```
+
+Run `goform lint` from a Go module to check the current package, including its tests.
+Pass Go package patterns to check other packages.
+
+```sh
+goform lint ./...
+```
+
+The `structassert` rule flags three or more consecutive Testify `assert` or `require`
+calls that check fields of the same struct. It suggests comparing the entire struct
+in one assertion.
