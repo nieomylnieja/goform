@@ -1,16 +1,14 @@
 # goform
 
-goform formats Go source from the command line.
+goform is a collection of my personal and opinionated linter and formatter rules.
 
 ## Rules
 
-| Rule | Column limit | Layout |
-| --- | --- | --- |
-| Wrap calls and signatures | 120 | One argument or parameter per line |
+| Rule                      | Column limit | Layout                             |
+|---------------------------|--------------|------------------------------------|
+| Wrap calls and signatures | 120          | One argument or parameter per line |
 
 ## Install
-
-Requires Go 1.27.4 or newer.
 
 ```sh
 go install github.com/nieomylnieja/goform/cmd/goform@latest
