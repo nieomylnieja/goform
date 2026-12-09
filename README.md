@@ -27,3 +27,10 @@ goform fmt < example.go
 All three commands write the formatted source to standard output.
 For a directory path, `goform fmt` searches subdirectories for `.go` files.
 It includes symlinks to regular files and skips names that start with `.`.
+
+Use `-w` to save the formatted source to the source files.
+
+```sh
+goform fmt -w example.go
+goform fmt -w .
+```
