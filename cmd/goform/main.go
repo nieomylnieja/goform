@@ -55,13 +55,8 @@ func runFormat(args []string) int {
 	} else if err != nil {
 		return 2
 	}
-	if flags.NArg() > 1 {
-		flags.Usage()
-		return 2
-	}
-	name := flags.Arg(0)
-	if *write && (name == "" || name == "-") {
-		fmt.Fprintln(os.Stderr, "goform fmt: -w requires a file path")
+	name, ok := validateFormatArgs(flags, *write)
+	if !ok {
 		return 2
 	}
 	if err := formatInput(name, *write); err != nil {
@@ -69,6 +64,19 @@ func runFormat(args []string) int {
 		return 1
 	}
 	return 0
+}
+
+func validateFormatArgs(flags *flag.FlagSet, write bool) (name string, ok bool) {
+	if flags.NArg() > 1 {
+		flags.Usage()
+		return "", false
+	}
+	name = flags.Arg(0)
+	if write && (name == "" || name == "-") {
+		_, _ = fmt.Fprintln(flags.Output(), "goform fmt: -w requires a file path")
+		return "", false
+	}
+	return name, true
 }
 
 func formatInput(name string, write bool) error {
