@@ -75,7 +75,7 @@ func formatInput(name string) error {
 	if err != nil {
 		return err
 	}
-	formatted, err := format.Source(src)
+	formatted, err := format.Format(src)
 	if err != nil {
 		return fmt.Errorf("%s: %w", name, err)
 	}

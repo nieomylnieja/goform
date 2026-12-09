@@ -303,15 +303,15 @@ func TestWrapFunctions(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			const header = "package p\n\n"
 			want := header + tt.want
-			got, err := goform.Source([]byte(header + tt.input))
+			got, err := goform.Format([]byte(header + tt.input))
 			if err != nil {
 				t.Fatal(err)
 			}
 			if string(got) != want {
-				t.Fatalf("Source output differs\nwant:\n%s\ngot:\n%s", want, got)
+				t.Fatalf("Format output differs\nwant:\n%s\ngot:\n%s", want, got)
 			}
 
-			again, err := goform.Source(got)
+			again, err := goform.Format(got)
 			if err != nil || string(again) != want {
 				t.Fatalf("second pass differs\nwant:\n%s\ngot:\n%s\nerror: %v", want, again, err)
 			}
@@ -324,8 +324,8 @@ func TestWrapFunctions(t *testing.T) {
 	}
 }
 
-func TestSourceRejectsInvalidGo(t *testing.T) {
-	if _, err := goform.Source([]byte("package p\nfunc f(")); err == nil {
-		t.Fatal("Source accepted invalid Go")
+func TestFormatRejectsInvalidGo(t *testing.T) {
+	if _, err := goform.Format([]byte("package p\nfunc f(")); err == nil {
+		t.Fatal("Format accepted invalid Go")
 	}
 }

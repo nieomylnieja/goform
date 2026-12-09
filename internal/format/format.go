@@ -18,8 +18,8 @@ type formattingRule interface {
 	edits(source) []edit
 }
 
-// Source formats a complete Go source file. It returns an error if src contains invalid Go syntax.
-func Source(src []byte) ([]byte, error) {
+// Format formats a complete Go source file. It returns an error if src contains invalid Go syntax.
+func Format(src []byte) ([]byte, error) {
 	rules := []formattingRule{
 		wrapFunctionsRule{},
 	}
