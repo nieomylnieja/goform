@@ -1,6 +1,7 @@
 package format_test
 
 import (
+	"io/fs"
 	"os"
 	"strings"
 	"testing"
@@ -9,14 +10,24 @@ import (
 )
 
 func TestWrapFunctions(t *testing.T) {
-	data, err := os.ReadFile("testdata/wrap-functions.md")
+	testFormatFixture(t, "wrap-functions.md")
+}
+
+func TestSplitStructLiterals(t *testing.T) {
+	testFormatFixture(t, "split-struct-literals.md")
+}
+
+func testFormatFixture(t *testing.T, name string) {
+	t.Helper()
+
+	data, err := fs.ReadFile(os.DirFS("testdata"), name)
 	if err != nil {
 		t.Fatal(err)
 	}
 
 	_, cases, ok := strings.Cut(string(data), "\n## ")
 	if !ok {
-		t.Fatal("no test cases in testdata/wrap-functions.md")
+		t.Fatalf("no test cases in %s", name)
 	}
 	for section := range strings.SplitSeq(cases, "\n## ") {
 		name, body, _ := strings.Cut(section, "\n")

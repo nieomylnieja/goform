@@ -7,6 +7,10 @@ goform is a collection of my personal and opinionated linter and formatter rules
 | Rule                      | Column limit | Layout                             |
 |---------------------------|--------------|------------------------------------|
 | Wrap calls and signatures | 120          | One argument or parameter per line |
+| Split struct literals     | None         | One field per line                 |
+
+The struct rule uses type information from the input file. If it cannot resolve
+a type, it splits the literal when every element has an identifier key.
 
 ## Install
 
