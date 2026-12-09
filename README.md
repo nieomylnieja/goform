@@ -8,13 +8,19 @@ goform formats Go source from the command line.
 | --- | --- | --- |
 | Wrap calls and signatures | 120 | One argument or parameter per line |
 
-## Usage
+## Install
 
-From a checkout, run either command with Go 1.27.4 or newer.
+Requires Go 1.27.4 or newer.
 
 ```sh
-go run ./cmd/goform fmt example.go
-go run ./cmd/goform fmt < example.go
+go install github.com/nieomylnieja/goform/cmd/goform@latest
+```
+
+## Usage
+
+```sh
+goform fmt example.go
+goform fmt < example.go
 ```
 
 Both commands write the formatted source to standard output.
