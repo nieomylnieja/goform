@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strings"
 	"testing"
 )
@@ -50,33 +51,98 @@ func formatSettings(
 		t.Run(tt.name, func(t *testing.T) {
 			file, path := testSourceFile(t, tt.input, tt.hardLink)
 			args := append([]string{"fmt"}, tt.flags...)
-			stdout, stderr := runGoform(t, bin, nil, tt.wantExit, append(args, path)...)
+			stdout, stderr := runGoform(t, bin, "", nil, tt.wantExit, append(args, path)...)
 			if tt.wantExit != 0 && !strings.Contains(stderr, file) {
 				t.Errorf("stderr = %q, want an error for %s", stderr, file)
 			}
 			if stdout != tt.wantStdout {
 				t.Errorf("stdout = %q, want %q", stdout, tt.wantStdout)
 			}
-			// #nosec G304 -- The path is in the test's temporary directory.
-			got, err := os.ReadFile(file)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if string(got) != tt.wantFile {
-				t.Errorf("file contents = %q, want %q", got, tt.wantFile)
-			}
+			checkSourceFile(t, file, tt.wantFile)
 		})
 	}
 
-	t.Run("write requires a file", func(t *testing.T) {
+	t.Run("write requires a path", func(t *testing.T) {
 		for _, args := range [][]string{{"fmt", "-w"}, {"fmt", "-w", "-"}} {
-			stdout, stderr := runGoform(t, bin, strings.NewReader(input), 2, args...)
-			if stderr != "goform fmt: -w requires a file path\n" {
-				t.Errorf("goform %v: stderr = %q, want a file path error", args, stderr)
+			stdout, stderr := runGoform(t, bin, "", strings.NewReader(input), 2, args...)
+			if stderr != "goform fmt: -w requires a path\n" {
+				t.Errorf("goform %v: stderr = %q, want a path error", args, stderr)
 			}
 			if stdout != "" {
 				t.Errorf("goform %v: stdout = %q, want empty output", args, stdout)
 			}
+		}
+	})
+
+	t.Run("directory", func(t *testing.T) {
+		testFormatDirectory(t, bin, input, formatted)
+	})
+}
+
+func testFormatDirectory(t *testing.T, bin, input, formatted string) {
+	t.Helper()
+
+	const invalid = "not Go source"
+	nestedInput := strings.Replace(input, "package example", "package nested", 1)
+	nestedFormatted := strings.Replace(formatted, "package example", "package nested", 1)
+	for _, tt := range []struct {
+		name       string
+		args       []string
+		wantFiles  [2]string
+		wantStdout string
+	}{
+		{
+			name:       "print",
+			args:       []string{"fmt", "."},
+			wantFiles:  [2]string{input, nestedInput},
+			wantStdout: formatted + nestedFormatted,
+		},
+		{
+			name:      "write",
+			args:      []string{"fmt", "-w", "."},
+			wantFiles: [2]string{formatted, nestedFormatted},
+		},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			dir := t.TempDir()
+			nested := filepath.Join(dir, "nested")
+			if err := os.Mkdir(nested, 0o700); err != nil {
+				t.Fatal(err)
+			}
+			file := filepath.Join(dir, "example.go")
+			nestedFile := filepath.Join(nested, "example.go")
+			for path, source := range map[string]string{
+				file:                             input,
+				nestedFile:                       nestedInput,
+				filepath.Join(dir, ".hidden.go"): invalid,
+				filepath.Join(dir, "notes.txt"):  invalid,
+			} {
+				if err := os.WriteFile(path, []byte(source), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+
+			stdout, stderr := runGoform(t, bin, dir, nil, 0, tt.args...)
+			if stdout != tt.wantStdout || stderr != "" {
+				t.Errorf("stdout = %q, want %q\nstderr = %q, want empty output", stdout, tt.wantStdout, stderr)
+			}
+			checkSourceFile(t, file, tt.wantFiles[0])
+			checkSourceFile(t, nestedFile, tt.wantFiles[1])
+		})
+	}
+
+	t.Run("symlinked source", func(t *testing.T) {
+		file, _ := testSourceFile(t, input, false)
+		dir := t.TempDir()
+		if err := os.Symlink(file, filepath.Join(dir, "link.go")); err != nil {
+			if runtime.GOOS == "windows" {
+				t.Skipf("cannot create source symlink: %v", err)
+			}
+			t.Fatal(err)
+		}
+		stdout, stderr := runGoform(t, bin, dir, nil, 0, "fmt", ".")
+		if stdout != formatted || stderr != "" {
+			t.Errorf("stdout = %q, want %q\nstderr = %q, want empty output", stdout, formatted, stderr)
 		}
 	})
 }
@@ -98,10 +164,23 @@ func testSourceFile(t *testing.T, input string, hardLink bool) (file, path strin
 	return file, path
 }
 
-func runGoform(t *testing.T, bin string, stdin io.Reader, wantExit int, args ...string) (stdout, stderr string) {
+func checkSourceFile(t *testing.T, path, want string) {
+	t.Helper()
+	// #nosec G304 -- The path is in the test's temporary directory.
+	got, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != want {
+		t.Errorf("%s contents = %q, want %q", path, got, want)
+	}
+}
+
+func runGoform(t *testing.T, bin, dir string, stdin io.Reader, wantExit int, args ...string) (stdout, stderr string) {
 	t.Helper()
 	// #nosec G204 -- The test builds the binary and supplies the arguments.
 	cmd := exec.CommandContext(t.Context(), bin, args...)
+	cmd.Dir = dir
 	cmd.Stdin = stdin
 	var diagnostics bytes.Buffer
 	cmd.Stderr = &diagnostics
