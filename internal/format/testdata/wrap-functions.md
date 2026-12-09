@@ -20,8 +20,7 @@ func (r *Repository) GetOverviewState(
 	livemode bool,
 	organization string,
 	tierName string,
-) (models.OverviewState, error) {
-}
+) (models.OverviewState, error) {}
 ```
 
 ## packed parameters
@@ -43,8 +42,7 @@ func (r *Repository) GetOverviewState(
 	livemode bool,
 	organization string,
 	tierName string,
-) (models.OverviewState, error) {
-}
+) (models.OverviewState, error) {}
 ```
 
 ## grouped parameters
@@ -69,8 +67,7 @@ func (r *Repository) GetOverviewState(
 	livemode bool,
 	organization string,
 	tierName string,
-) (models.OverviewState, error) {
-}
+) (models.OverviewState, error) {}
 ```
 
 ## move short results back inline
@@ -93,8 +90,7 @@ func (r *Repository) GetOverviewState(
 	livemode bool,
 	organization string,
 	tierName string,
-) (models.OverviewState, error) {
-}
+) (models.OverviewState, error) {}
 ```
 
 ## already wrapped method
@@ -142,8 +138,7 @@ func f(
 	first somepackage.LongNameLongNameLongNameLongNameLongNameLongNameLongNameLongNameLongNameLongNameLongName,
 	second somepackage.LongNameLongNameLongNameLongNameLongNameLongNameLongNameLongNameLongNameLongNameLongName,
 	err error,
-) {
-}
+) {}
 ```
 
 ## long results without inputs
@@ -160,8 +155,7 @@ func f() (somepackage.LongNameLongNameLongNameLongNameLongNameLongNameLongNameLo
 func f() (
 	somepackage.LongNameLongNameLongNameLongNameLongNameLongNameLongNameLongNameLongNameLongNameLongName,
 	somepackage.LongNameLongNameLongNameLongNameLongNameLongNameLongNameLongNameLongNameLongNameLongName,
-) {
-}
+) {}
 ```
 
 ## preserve multiline results with a comment
@@ -212,8 +206,7 @@ func f(
 		// Keep this comment with the original type.
 		Method()
 	},
-) {
-}
+) {}
 ```
 
 ## generic method parameters
@@ -274,9 +267,7 @@ var f = func(
 	first somepackage.LongNameLongNameLongNameLongNameLongNameLongNameLongNameLongNameLongNameLongNameLongName,
 	second somepackage.LongNameLongNameLongNameLongNameLongNameLongNameLongNameLongNameLongNameLongNameLongName,
 	ctx context.Context,
-) error {
-	return nil
-}
+) error { return nil }
 ```
 
 ## long call with nested call and variadic argument
@@ -489,4 +480,138 @@ func f() (int, error) {
 	})
 	return 0, nil
 }
+```
+
+## leave a file with no wrapping edits alone
+
+### Input
+
+```go
+import (
+	"strings"
+	"fmt"
+)
+
+var  value=  42
+```
+
+### Want
+
+```go
+import (
+	"strings"
+	"fmt"
+)
+
+var  value=  42
+```
+
+## preserve surrounding formatting when wrapping a call
+
+### Input
+
+```go
+var  value=  42
+
+func f() {
+	target("xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", 1+2)
+	other(1,2)
+}
+```
+
+### Want
+
+```go
+var  value=  42
+
+func f() {
+	target(
+		"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+		1+2,
+	)
+	other(1,2)
+}
+```
+
+## indent a moved function argument and preserve multiline tokens
+
+### Input
+
+```go
+func f() {
+	target("xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", func() {
+		use(`first line
+		keep this indentation`)
+		first() /* keep this
+		block comment */ second()
+	})
+}
+```
+
+### Want
+
+```go
+func f() {
+	target(
+		"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+		func() {
+			use(`first line
+		keep this indentation`)
+			first() /* keep this
+		block comment */ second()
+		},
+	)
+}
+```
+
+## indent a copied multiline parameter type
+
+### Input
+
+```go
+func (r *Repository) GetOverviewState(ctx context.Context, accountID string, organization, tierName string, first, second interface { /* Keep this
+	comment with the original type. */
+	Method()
+}) {}
+```
+
+### Want
+
+```go
+func (r *Repository) GetOverviewState(
+	ctx context.Context,
+	accountID string,
+	organization string,
+	tierName string,
+	first interface {
+		Method()
+	},
+	second interface { /* Keep this
+	comment with the original type. */
+		Method()
+	},
+) {}
+```
+
+## keep a line directive in column one
+
+### Input
+
+```go
+var value = target("xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", func() {
+//line virtual.go:500
+	f()
+})
+```
+
+### Want
+
+```go
+var value = target(
+	"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+	func() {
+//line virtual.go:500
+		f()
+	},
+)
 ```

@@ -2,8 +2,6 @@
 package format
 
 import (
-	"bytes"
-	"go/format"
 	"go/parser"
 	"go/token"
 )
@@ -18,7 +16,8 @@ type formattingRule interface {
 	edits(source) []edit
 }
 
-// Format formats a complete Go source file. It returns an error if src contains invalid Go syntax.
+// Format applies custom formatting rules to a complete Go source file.
+// It returns an error if src contains invalid Go syntax.
 func Format(src []byte) ([]byte, error) {
 	rules := []formattingRule{
 		wrapFunctionsRule{},
@@ -34,7 +33,7 @@ func Format(src []byte) ([]byte, error) {
 }
 
 func applyRule(src []byte, rule formattingRule) ([]byte, error) {
-	for formatted := false; ; formatted = true {
+	for {
 		files := token.NewFileSet()
 		tree, err := parser.ParseFile(files, "", src, parser.ParseComments|parser.SkipObjectResolution)
 		if err != nil {
@@ -42,21 +41,9 @@ func applyRule(src []byte, rule formattingRule) ([]byte, error) {
 		}
 		s := source{text: src, file: files.File(tree.Pos()), tree: tree}
 		edits := rule.edits(s)
-		if len(edits) == 0 && formatted {
+		if len(edits) == 0 {
 			return src, nil
 		}
-		// Go's printer can move inline comments across commas. Apply the first edits to the original source.
-		updated := src
-		if len(edits) > 0 {
-			updated = s.apply(edits)
-		}
-		next, err := format.Source(updated)
-		if err != nil {
-			return nil, err
-		}
-		if bytes.Equal(src, next) {
-			return next, nil
-		}
-		src = next
+		src = s.apply(edits)
 	}
 }

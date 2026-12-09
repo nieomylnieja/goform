@@ -1,7 +1,6 @@
 package format_test
 
 import (
-	"go/format"
 	"os"
 	"strings"
 	"testing"
@@ -36,11 +35,6 @@ func TestWrapFunctions(t *testing.T) {
 			again, err := goform.Format(got)
 			if err != nil || string(again) != want {
 				t.Fatalf("second pass differs\nwant:\n%s\ngot:\n%s\nerror: %v", want, again, err)
-			}
-
-			gofmt, err := format.Source(got)
-			if err != nil || string(gofmt) != want {
-				t.Fatalf("gofmt output differs\nwant:\n%s\ngot:\n%s\nerror: %v", want, gofmt, err)
 			}
 		})
 	}

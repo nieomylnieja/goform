@@ -16,6 +16,8 @@ go install github.com/nieomylnieja/goform/cmd/goform@latest
 
 ## Usage
 
+Run `goform fmt` after your usual Go formatter to apply these rules.
+
 ```sh
 goform fmt example.go
 goform fmt < example.go

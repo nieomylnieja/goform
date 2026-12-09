@@ -190,9 +190,13 @@ func (r wrapFunctionsRule) wrapList(s source, list argumentList) []edit {
 	if len(list.items) == 0 {
 		return nil
 	}
-	var edits []edit
+	indent := s.indentation(list.open)
+	itemIndent := indent + "\t"
+	newline := s.newline()
+	var edits, alignment []edit
 	previous := list.open
 	for i, item := range list.items {
+		oldIndent := s.indentation(item.start)
 		if s.line(previous) == s.line(item.start) {
 			pos := item.start
 			if i == 0 {
@@ -200,10 +204,17 @@ func (r wrapFunctionsRule) wrapList(s source, list argumentList) []edit {
 			} else if comma := r.commaEnd(s, previous, item.start); comma.IsValid() {
 				pos = comma
 			}
-			edits = append(edits, edit{start: pos, end: pos, text: "\n"})
+			gap := s.between(pos, item.start)
+			spaces := len(gap) - len(bytes.TrimLeft(gap, " \t"))
+			edits = append(edits, edit{start: pos, end: pos + token.Pos(spaces), text: newline + itemIndent})
+			edits = append(edits, r.reindentLines(s, item.start, item.end, oldIndent, itemIndent)...)
+		} else if start := s.file.LineStart(s.line(item.start)); oldIndent != itemIndent &&
+			start+token.Pos(len(oldIndent)) == item.start {
+			alignment = append(alignment, edit{start: start, end: item.start, text: itemIndent})
+			alignment = append(alignment, r.reindentLines(s, item.start, item.end, oldIndent, itemIndent)...)
 		}
 		if item.sharedType != nil {
-			typ := r.typeWithoutComments(s, item.sharedType)
+			typ := r.copyType(s, item.sharedType, itemIndent)
 			edits = append(edits, edit{start: item.end, end: item.end, text: " " + typ})
 		}
 		previous = item.end
@@ -212,13 +223,50 @@ func (r wrapFunctionsRule) wrapList(s source, list argumentList) []edit {
 		if !r.commaEnd(s, previous, list.close).IsValid() {
 			edits = append(edits, edit{start: previous, end: previous, text: ","})
 		}
-		edits = append(edits, edit{start: list.close, end: list.close, text: "\n"})
+		gap := s.between(previous, list.close)
+		spaces := len(gap) - len(bytes.TrimRight(gap, " \t"))
+		start := list.close - token.Pos(spaces)
+		edits = append(edits, edit{start: start, end: list.close, text: newline + indent})
+	}
+	if len(edits) == 0 {
+		return nil
+	}
+	return append(edits, alignment...)
+}
+
+func (wrapFunctionsRule) reindentLines(s source, start, end token.Pos, oldIndent, indent string) []edit {
+	if oldIndent == indent || s.line(start) == s.line(end) {
+		return nil
+	}
+	src := s.between(start, end)
+	var scan scanner.Scanner
+	file := token.NewFileSet().AddFile("", -1, len(src))
+	scan.Init(file, src, nil, scanner.ScanComments)
+
+	var edits []edit
+	nextLine := s.line(start) + 1
+	for pos, tok, _ := scan.Scan(); tok != token.EOF; pos, tok, _ = scan.Scan() {
+		first := start + token.Pos(file.Offset(pos))
+		last := start + token.Pos(file.Offset(scan.End())) - 1
+		if line := s.line(first); line >= nextLine {
+			lineStart := s.file.LineStart(line)
+			// A column-one comment may be a directive.
+			if (tok != token.COMMENT || first != lineStart) &&
+				bytes.HasPrefix(s.between(lineStart, first), []byte(oldIndent)) {
+				edits = append(edits, edit{start: lineStart, end: lineStart + token.Pos(len(oldIndent)), text: indent})
+			}
+		}
+		// A line inside a raw string or a block comment is part of the token.
+		nextLine = max(nextLine, s.line(max(first, last))+1)
 	}
 	return edits
 }
 
-func (wrapFunctionsRule) typeWithoutComments(s source, typ ast.Expr) string {
+func (r wrapFunctionsRule) copyType(s source, typ ast.Expr, indent string) string {
 	src := s.between(typ.Pos(), typ.End())
+	if edits := r.reindentLines(s, typ.Pos(), typ.End(), s.indentation(typ.Pos()), indent); len(edits) > 0 {
+		src = s.applyBetween(typ.Pos(), typ.End(), edits)
+	}
 	if len(s.commentsBetween(typ.Pos(), typ.End())) == 0 {
 		return string(src)
 	}
@@ -226,7 +274,7 @@ func (wrapFunctionsRule) typeWithoutComments(s source, typ ast.Expr) string {
 	file := token.NewFileSet().AddFile("", -1, len(src))
 	scan.Init(file, src, nil, scanner.ScanComments)
 
-	var text strings.Builder
+	var text bytes.Buffer
 	var offset int
 	for pos, tok, _ := scan.Scan(); tok != token.EOF; pos, tok, _ = scan.Scan() {
 		if tok != token.COMMENT {
@@ -234,9 +282,33 @@ func (wrapFunctionsRule) typeWithoutComments(s source, typ ast.Expr) string {
 		}
 		start, end := file.Offset(pos), file.Offset(scan.End())
 		text.Write(src[offset:start])
-		text.WriteByte(' ')
-		text.WriteString(strings.Repeat("\n", bytes.Count(src[start:end], []byte{'\n'})))
 		offset = end
+		if breakAt := bytes.IndexByte(src[end:], '\n'); breakAt >= 0 &&
+			len(bytes.TrimSpace(src[end:end+breakAt])) == 0 {
+			text.Truncate(len(bytes.TrimRight(text.Bytes(), " \t")))
+			lineEnd := end + breakAt
+			if bytes.HasSuffix(text.Bytes(), []byte{'\n'}) {
+				offset = lineEnd + 1
+				continue
+			}
+			offset = lineEnd
+			if src[offset-1] == '\r' {
+				offset--
+			}
+			continue
+		}
+		if bytes.ContainsRune(src[start:end], '\n') {
+			text.Truncate(len(bytes.TrimRight(text.Bytes(), " \t")))
+			text.WriteString(s.newline())
+			lastLine := src[bytes.LastIndexByte(src[:end], '\n')+1 : end]
+			text.Write(lastLine[:len(lastLine)-len(bytes.TrimLeft(lastLine, " \t"))])
+			offset = len(src) - len(bytes.TrimLeft(src[end:], " \t"))
+			continue
+		}
+		if len(bytes.TrimRight(text.Bytes(), " \t")) == text.Len() &&
+			len(bytes.TrimLeft(src[end:], " \t")) == len(src)-end {
+			text.WriteByte(' ')
+		}
 	}
 	text.Write(src[offset:])
 	return text.String()
@@ -255,5 +327,6 @@ func (wrapFunctionsRule) commaEnd(s source, start, end token.Pos) token.Pos {
 }
 
 func (wrapFunctionsRule) columns(line []byte) int {
+	line = bytes.TrimSuffix(line, []byte{'\r'})
 	return utf8.RuneCount(line) + 7*bytes.Count(line, []byte{'\t'})
 }
