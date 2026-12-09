@@ -28,3 +28,9 @@ goform fmt < example.go
 ```
 
 Both commands write the formatted source to standard output.
+
+Use `-w` to save the formatted source to the named file.
+
+```sh
+goform fmt -w example.go
+```
