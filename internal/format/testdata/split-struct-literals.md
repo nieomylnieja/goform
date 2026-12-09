@@ -86,7 +86,7 @@ func f() {
 }
 ```
 
-## compact anonymous and positional literals
+## preserve single-line literals at any width
 
 ### Input
 
@@ -97,6 +97,38 @@ func f() {
 	_ = struct{ Value int }{Value: 1}
 	_ = Pair[int]{1, 2}
 	_ = []*Pair[int]{{3, 4}, {5, 6}}
+	_ = model.Options{Label: "Use a long label to verify that this struct literal stays compact even when the line exceeds the formatter column limit", Limit: 10}
+}
+```
+
+### Want
+
+```go
+type Pair[T any] struct{ First, Second T }
+
+func f() {
+	_ = struct{ Value int }{Value: 1}
+	_ = Pair[int]{1, 2}
+	_ = []*Pair[int]{{3, 4}, {5, 6}}
+	_ = model.Options{Label: "Use a long label to verify that this struct literal stays compact even when the line exceeds the formatter column limit", Limit: 10}
+}
+```
+
+## split multiline anonymous and positional literals
+
+### Input
+
+```go
+type Pair[T any] struct{ First, Second T }
+
+func f() {
+	_ = struct{ Value int }{Value: 1,
+	}
+	_ = Pair[int]{1, 2,
+	}
+	_ = []*Pair[int]{{3, 4,
+	}, {5, 6,
+	}}
 }
 ```
 
@@ -123,7 +155,45 @@ func f() {
 }
 ```
 
-## literals of constrained type parameters
+## preserve a compact child within a multiline literal
+
+### Input
+
+```go
+var envelope = model.Envelope{Label: "example", Value: model.Point{X: 1, Y: 2},
+}
+```
+
+### Want
+
+```go
+var envelope = model.Envelope{
+	Label: "example",
+	Value: model.Point{X: 1, Y: 2},
+}
+```
+
+## split a literal after wrapping a call inside it
+
+### Input
+
+```go
+var options = model.Options{Label: render("Use a long label to verify that this call wraps and the enclosing struct literal then splits", true), Limit: 10}
+```
+
+### Want
+
+```go
+var options = model.Options{
+	Label: render(
+		"Use a long label to verify that this call wraps and the enclosing struct literal then splits",
+		true,
+	),
+	Limit: 10,
+}
+```
+
+## honor line breaks in literals of constrained type parameters
 
 ### Input
 
@@ -135,9 +205,14 @@ type Pair interface {
 
 func f[T Pair, M ~map[int]int]() T {
 	const First, Second = 0, 1
-	_ = M{First: 1, Second: 2}
+	_ = M{
+		First: 1, Second: 2,
+	}
 	_ = []*T{{1, 2}}
-	return T{First: 1, Second: 2}
+	_ = []*T{{1, 2,
+	}}
+	return T{First: 1, Second: 2,
+	}
 }
 ```
 
@@ -151,7 +226,10 @@ type Pair interface {
 
 func f[T Pair, M ~map[int]int]() T {
 	const First, Second = 0, 1
-	_ = M{First: 1, Second: 2}
+	_ = M{
+		First: 1, Second: 2,
+	}
+	_ = []*T{{1, 2}}
 	_ = []*T{{
 		1,
 		2,
@@ -200,12 +278,24 @@ var (
 		First:  1,
 		Second: 2,
 	}
-	_ = Lookup{First: 1, Second: 2}
-	_ = Array{First: 1, Second: 2}
-	_ = Slice{First: 1, Second: 2}
-	_ = map[int]int{First: 1, Second: 2}
-	_ = []Lookup{{First: 1, Second: 2}}
-	_ = model.Lookup{"first": 1, "second": 2}
+	_ = Lookup{
+		First: 1, Second: 2,
+	}
+	_ = Array{
+		First: 1, Second: 2,
+	}
+	_ = Slice{
+		First: 1, Second: 2,
+	}
+	_ = map[int]int{
+		First: 1, Second: 2,
+	}
+	_ = []Lookup{{
+		First: 1, Second: 2,
+	}}
+	_ = model.Lookup{
+		"first": 1, "second": 2,
+	}
 )
 ```
 
@@ -225,11 +315,23 @@ var (
 		First:  1,
 		Second: 2,
 	}
-	_ = Lookup{First: 1, Second: 2}
-	_ = Array{First: 1, Second: 2}
-	_ = Slice{First: 1, Second: 2}
-	_ = map[int]int{First: 1, Second: 2}
-	_ = []Lookup{{First: 1, Second: 2}}
-	_ = model.Lookup{"first": 1, "second": 2}
+	_ = Lookup{
+		First: 1, Second: 2,
+	}
+	_ = Array{
+		First: 1, Second: 2,
+	}
+	_ = Slice{
+		First: 1, Second: 2,
+	}
+	_ = map[int]int{
+		First: 1, Second: 2,
+	}
+	_ = []Lookup{{
+		First: 1, Second: 2,
+	}}
+	_ = model.Lookup{
+		"first": 1, "second": 2,
+	}
 )
 ```

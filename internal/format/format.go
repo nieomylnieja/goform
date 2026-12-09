@@ -23,17 +23,6 @@ func Format(src []byte) ([]byte, error) {
 		splitStructLiteralsRule{},
 		wrapFunctionsRule{},
 	}
-	for _, rule := range rules {
-		formatted, err := applyRule(src, rule)
-		if err != nil {
-			return nil, err
-		}
-		src = formatted
-	}
-	return src, nil
-}
-
-func applyRule(src []byte, rule formattingRule) ([]byte, error) {
 	for {
 		files := token.NewFileSet()
 		tree, err := parser.ParseFile(files, "", src, parser.ParseComments|parser.SkipObjectResolution)
@@ -41,7 +30,14 @@ func applyRule(src []byte, rule formattingRule) ([]byte, error) {
 			return nil, err
 		}
 		s := source{text: src, file: files.File(tree.Pos()), tree: tree}
-		edits := rule.edits(s)
+		// A later rule can introduce line breaks that an earlier rule needs to handle.
+		var edits []edit
+		for _, rule := range rules {
+			edits = rule.edits(s)
+			if len(edits) > 0 {
+				break
+			}
+		}
 		if len(edits) == 0 {
 			return src, nil
 		}

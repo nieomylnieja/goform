@@ -19,7 +19,7 @@ func (splitStructLiteralsRule) edits(s source) []edit {
 			return false
 		}
 		lit, ok := node.(*ast.CompositeLit)
-		if !ok || len(lit.Elts) == 0 {
+		if !ok || len(lit.Elts) == 0 || s.line(lit.Lbrace) == s.line(lit.Rbrace) {
 			return true
 		}
 		list := delimitedList{open: lit.Lbrace, close: lit.Rbrace, items: make([]listItem, len(lit.Elts))}

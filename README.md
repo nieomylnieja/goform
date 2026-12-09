@@ -4,13 +4,14 @@ goform is a collection of my personal and opinionated linter and formatter rules
 
 ## Rules
 
-| Rule                      | Column limit | Layout                             |
-|---------------------------|--------------|------------------------------------|
-| Wrap calls and signatures | 120          | One argument or parameter per line |
-| Split struct literals     | None         | One field per line                 |
+| Rule                            | Column limit | Layout                             |
+|---------------------------------|--------------|------------------------------------|
+| Wrap calls and signatures       | 120          | One argument or parameter per line |
+| Split multiline struct literals | None         | One field per line                 |
 
-The struct rule uses type information from the input file. If it cannot resolve
-a type, it splits the literal when every element has an identifier key.
+The struct rule preserves literals whose braces share a line at any width. It
+uses type information from the input file. If it cannot resolve a type, it splits
+a multiline literal when every element has an identifier key.
 
 ## Install
 
@@ -20,7 +21,8 @@ go install github.com/nieomylnieja/goform/cmd/goform@latest
 
 ## Usage
 
-Run `goform fmt` after your usual Go formatter to apply these rules.
+This project assumes your formatting workflow uses `gofmt`, `gofumpt`, `golines`,
+and `goimports`. Run those tools before `goform fmt`.
 
 ```sh
 goform fmt example.go
