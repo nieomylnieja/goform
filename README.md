@@ -4,9 +4,9 @@ goform is a collection of my personal and opinionated linter and formatter rules
 
 ## Rules
 
-| Rule                      | Column limit | Layout                             |
-|---------------------------|--------------|------------------------------------|
-| Wrap calls and signatures | 120          | One argument or parameter per line |
+| Rule                      | Max columns | Layout                             |
+|---------------------------|-------------|------------------------------------|
+| Wrap calls and signatures | 120         | One argument or parameter per line |
 
 ## Install
 

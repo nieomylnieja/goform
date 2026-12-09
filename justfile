@@ -58,7 +58,7 @@ test-coverage:
     go tool cover -html=coverage.out
 
 # Run all checks
-check: check-vet check-lint check-spell check-trailing check-markdown check-generate check-vulnerabilities
+check: check-vet check-lint check-goform check-spell check-trailing check-markdown check-generate check-vulnerabilities
 
 # Run 'go vet' on the whole project
 check-vet:
@@ -69,6 +69,11 @@ check-vet:
 check-lint:
     @{{ print_step }} "Running golangci-lint"
     golangci-lint run
+
+# Verify Go files against the repository's goform rules
+check-goform:
+    @{{ print_step }} "Checking goform formatting"
+    {{ scripts_dir }}/format-with-goform.bash check
 
 # Check spelling, rules are defined in cspell.json
 check-spell:
@@ -110,6 +115,7 @@ format: format-go format-just
 format-go:
     @{{ print_step }} "Formatting Go files"
     golangci-lint fmt
+    {{ scripts_dir }}/format-with-goform.bash write
 
 # Format justfile
 format-just:

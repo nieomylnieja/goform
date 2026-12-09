@@ -143,13 +143,20 @@ func (wrapFunctionsRule) signatureFields(fields *ast.FieldList) argumentList {
 	if fields == nil || !fields.Opening.IsValid() {
 		return argumentList{}
 	}
-	list := argumentList{open: fields.Opening, close: fields.Closing, items: make([]argument, 0, fields.NumFields())}
+	list := argumentList{open: fields.Opening, close: fields.Closing, items: make(
+		[]argument,
+		0,
+		fields.NumFields(),
+	)}
 	for _, field := range fields.List {
 		for i, name := range field.Names {
 			if i == len(field.Names)-1 {
 				list.items = append(list.items, argument{start: name.Pos(), end: field.End()})
 			} else {
-				list.items = append(list.items, argument{start: name.Pos(), end: name.End(), sharedType: field.Type})
+				list.items = append(
+					list.items,
+					argument{start: name.Pos(), end: name.End(), sharedType: field.Type},
+				)
 			}
 		}
 		if len(field.Names) == 0 {
@@ -206,12 +213,18 @@ func (r wrapFunctionsRule) wrapList(s source, list argumentList) []edit {
 			}
 			gap := s.between(pos, item.start)
 			spaces := len(gap) - len(bytes.TrimLeft(gap, " \t"))
-			edits = append(edits, edit{start: pos, end: pos + token.Pos(spaces), text: newline + itemIndent})
+			edits = append(
+				edits,
+				edit{start: pos, end: pos + token.Pos(spaces), text: newline + itemIndent},
+			)
 			edits = append(edits, r.reindentLines(s, item.start, item.end, oldIndent, itemIndent)...)
 		} else if start := s.file.LineStart(s.line(item.start)); oldIndent != itemIndent &&
 			start+token.Pos(len(oldIndent)) == item.start {
 			alignment = append(alignment, edit{start: start, end: item.start, text: itemIndent})
-			alignment = append(alignment, r.reindentLines(s, item.start, item.end, oldIndent, itemIndent)...)
+			alignment = append(
+				alignment,
+				r.reindentLines(s, item.start, item.end, oldIndent, itemIndent)...,
+			)
 		}
 		if item.sharedType != nil {
 			typ := r.copyType(s, item.sharedType, itemIndent)
@@ -253,7 +266,12 @@ func (wrapFunctionsRule) reindentLines(s source, start, end token.Pos, oldIndent
 			// A column-one comment may be a directive.
 			if (tok != token.COMMENT || first != lineStart) &&
 				bytes.HasPrefix(s.between(lineStart, first), []byte(oldIndent)) {
-				edits = append(edits, edit{start: lineStart, end: lineStart + token.Pos(len(oldIndent)), text: indent})
+				edits = append(
+					edits,
+					edit{start: lineStart, end: lineStart + token.Pos(
+						len(oldIndent),
+					), text: indent},
+				)
 			}
 		}
 		// A line inside a raw string or a block comment is part of the token.
