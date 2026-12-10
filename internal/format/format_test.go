@@ -17,6 +17,10 @@ func TestSplitStructLiterals(t *testing.T) {
 	testFormatFixture(t, "split-struct-literals.md")
 }
 
+func TestSplitBooleanExpressions(t *testing.T) {
+	testFormatFixture(t, "split-boolean-expressions.md")
+}
+
 func testFormatFixture(t *testing.T, name string) {
 	t.Helper()
 

@@ -22,6 +22,7 @@ func Format(src []byte) ([]byte, error) {
 	rules := []formattingRule{
 		splitStructLiteralsRule{},
 		wrapFunctionsRule{},
+		splitBooleanExpressionsRule{},
 	}
 	for {
 		files := token.NewFileSet()
