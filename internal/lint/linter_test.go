@@ -9,3 +9,7 @@ import (
 func TestAssertCheck(t *testing.T) {
 	analysistest.Run(t, analysistest.TestData(), assertCheckAnalyzer, "sample/checks")
 }
+
+func TestNamedReturns(t *testing.T) {
+	analysistest.Run(t, analysistest.TestData(), namedReturnsAnalyzer, "namedreturns")
+}
