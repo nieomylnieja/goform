@@ -7,21 +7,21 @@ import (
 )
 
 func TestAssertCheck(t *testing.T) {
-	analysistest.Run(t, analysistest.TestData(), assertCheckAnalyzer, "sample/checks")
+	analysistest.Run(t, analysistest.TestData(), assertCheck, "sample/checks")
 }
 
 func TestNamedReturns(t *testing.T) {
-	analysistest.Run(t, analysistest.TestData(), namedReturnsAnalyzer, "namedreturns")
+	analysistest.Run(t, analysistest.TestData(), namedReturns, "namedreturns")
 }
 
 func TestFixtureData(t *testing.T) {
-	analysistest.Run(t, analysistest.TestData(), fixtureDataAnalyzer, "fixturedata")
+	analysistest.Run(t, analysistest.TestData(), fixtureData, "fixturedata")
 }
 
 func TestReceiverNames(t *testing.T) {
-	analysistest.Run(t, analysistest.TestData(), receiverNamesAnalyzer, "receivernames")
+	analysistest.Run(t, analysistest.TestData(), receiverNames, "receivernames")
 }
 
 func TestValueReceiver(t *testing.T) {
-	analysistest.Run(t, analysistest.TestData(), valueReceiverAnalyzer, "valuereceiver")
+	analysistest.Run(t, analysistest.TestData(), valueReceiver, "valuereceiver")
 }

@@ -20,10 +20,10 @@ type formattingRule interface {
 // It returns an error if src contains invalid Go syntax.
 func Format(src []byte) ([]byte, error) {
 	rules := []formattingRule{
-		ifElseToSwitchRule{},
-		splitStructLiteralsRule{},
-		wrapFunctionsRule{},
-		splitBooleanExpressionsRule{},
+		ifElseToSwitch{},
+		splitStructLiterals{},
+		wrapFunctions{},
+		splitBooleanExpressions{},
 	}
 	for {
 		files := token.NewFileSet()

@@ -10,19 +10,19 @@ import (
 )
 
 func TestWrapFunctions(t *testing.T) {
-	testFormatFixture(t, "wrap-functions.md")
+	testFormatFixture(t, "wrapFunctions.md")
 }
 
 func TestSplitStructLiterals(t *testing.T) {
-	testFormatFixture(t, "split-struct-literals.md")
+	testFormatFixture(t, "splitStructLiterals.md")
 }
 
 func TestSplitBooleanExpressions(t *testing.T) {
-	testFormatFixture(t, "split-boolean-expressions.md")
+	testFormatFixture(t, "splitBooleanExpressions.md")
 }
 
 func TestIfElseToSwitch(t *testing.T) {
-	testFormatFixture(t, "if-else-to-switch.md")
+	testFormatFixture(t, "ifElseToSwitch.md")
 }
 
 func TestIfElseToSwitchPreservesCRLF(t *testing.T) {

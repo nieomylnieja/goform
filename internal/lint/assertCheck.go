@@ -10,8 +10,8 @@ import (
 	"golang.org/x/tools/go/types/typeutil"
 )
 
-var assertCheckAnalyzer = &analysis.Analyzer{
-	Name: "assertcheck",
+var assertCheck = &analysis.Analyzer{
+	Name: "assertCheck",
 	Doc:  "check for consecutive assertions on fields of one struct or entries of one map",
 	Run:  runAssertCheck,
 }

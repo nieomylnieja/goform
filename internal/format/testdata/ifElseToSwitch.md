@@ -1,4 +1,4 @@
-# Convert if/else to switch
+# ifElseToSwitch
 
 <!-- markdownlint-configure-file { "MD013": { "code_blocks": false } } -->
 

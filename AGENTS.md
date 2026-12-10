@@ -5,8 +5,9 @@ Update its rule table when adding a rule or changing its contract.
 
 ## Formatting rules
 
-- Add each rule in `internal/format/<rule_name>.go` as an unexported
-  `<name>Rule` type with an `edits(source) []edit` method.
+- Give each rule one camelCase name. Use it for the unexported type,
+  `internal/format/<name>.go`, its Markdown fixture, and its README entry.
+  Give the type an `edits(source) []edit` method.
   Register it in the rule list in [format.go](internal/format/format.go).
 - Return nonoverlapping edits against the current source positions.
   Return no edits when the source already satisfies the rule.
@@ -19,12 +20,14 @@ Update its rule table when adding a rule or changing its contract.
 
 ## Lint rules
 
-- Define each rule in `internal/lint/<rule_name>.go` as an `analysis.Analyzer`.
+- Give each rule one camelCase name. Use it for the analyzer variable,
+  its `Name` field, `internal/lint/<name>.go`, and its README entry.
+  Use `*analysis.Analyzer` for the variable type.
   Register it with `multichecker.Main` in
   [command.go](internal/lint/command.go).
 - Use `pass.TypesInfo` to identify symbols and types rather than matching
   identifier spelling. Report findings through `pass.Report`.
-  Use [assertcheck.go](internal/lint/assertcheck.go) as the existing example.
+  Use [assertCheck.go](internal/lint/assertCheck.go) as the existing example.
 
 ## Tests
 

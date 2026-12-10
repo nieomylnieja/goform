@@ -11,8 +11,8 @@ import (
 	"golang.org/x/tools/go/analysis"
 )
 
-var valueReceiverAnalyzer = &analysis.Analyzer{
-	Name: "valuereceiver",
+var valueReceiver = &analysis.Analyzer{
+	Name: "valueReceiver",
 	Doc:  "prefer value receivers for small read-only structs",
 	Run:  runValueReceiver,
 }

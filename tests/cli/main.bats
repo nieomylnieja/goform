@@ -197,6 +197,19 @@ $(<"${TESTDATA}/fmt-help.txt")" ]
     [ "${stderr}" = "" ]
 }
 
+@test "lint accepts camelCase rule names" {
+    prepare_lint_module
+
+    local name
+    for name in assertCheck fixtureData namedReturns receiverNames valueReceiver; do
+        run_cli lint "-${name}" .
+
+        [ "${status}" -eq 0 ]
+        [ "${output}" = "" ]
+        [ "${stderr}" = "" ]
+    done
+}
+
 @test "lint findings use stderr and status 3" {
     prepare_lint_module
     printf 'package example\n\nfunc results() (int, int, int) { return 0, 0, 0 }\n' >example.go

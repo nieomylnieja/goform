@@ -1,4 +1,4 @@
-# Wrap functions
+# wrapFunctions
 
 <!-- markdownlint-configure-file { "MD013": { "code_blocks": false } } -->
 <!-- cspell:ignoreRegExp /é{104}x?/g -->
