@@ -8,6 +8,7 @@ goform is a collection of my personal and opinionated linter and formatter rules
 |---------------------------------|--------|------------------------------------------------------------------------------------------------------------------------------------------------|
 | Wrap calls and signatures       | format | Uses a 120-column limit and puts each wrapped argument, parameter, or result on its own line.                                                  |
 | Split multiline struct literals | format | Puts each field of a multiline struct literal on its own line and preserves single-line literals at any width.                                 |
+| Split boolean expressions       | format | Puts each operand of a multiline logical expression on its own line.                                                                           |
 | `assertcheck`                   | lint   | Flags three or more consecutive Testify assertions on fields of one struct or entries of one map. Suggests one assertion for the whole value.  |
 
 The struct rule uses type information from the input file. If it cannot resolve

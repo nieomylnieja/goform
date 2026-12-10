@@ -392,7 +392,8 @@ func f() bool {
 func f() bool {
 	return check(
 		"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
-	) && healthy()
+	) &&
+		healthy()
 }
 ```
 
@@ -414,9 +415,10 @@ func f() bool {
 func f() bool {
 	return check(
 		"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
-	) && healthy(
-		1,
-	)
+	) &&
+		healthy(
+			1,
+		)
 }
 ```
 
