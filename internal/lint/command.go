@@ -21,6 +21,7 @@ func RunCommand(args []string) {
 		fixtureDataAnalyzer,
 		namedReturnsAnalyzer,
 		receiverNamesAnalyzer,
+		structReturnAnalyzer,
 		valueReceiverAnalyzer,
 	)
 }

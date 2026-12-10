@@ -220,6 +220,29 @@ $(<"${TESTDATA}/fmt-help.txt")" ]
     [[ "${stderr}" == *'/nested/broken_test.go:'* ]]
 }
 
+@test "lint enables structreturn by default and supports selecting or disabling it" {
+    prepare_lint_module
+    printf 'package example\n\ntype result struct { A, B, C int }\nfunc newResult() result { return result{} }\n' >example.go
+
+    run_cli lint
+
+    [ "${status}" -eq 3 ]
+    [ "${output}" = "" ]
+    [[ "${stderr}" == "${BATS_TEST_TMPDIR}/example.go:"* ]]
+
+    run_cli lint -structreturn .
+
+    [ "${status}" -eq 3 ]
+    [ "${output}" = "" ]
+    [[ "${stderr}" == "${BATS_TEST_TMPDIR}/example.go:"* ]]
+
+    run_cli lint -structreturn=false .
+
+    [ "${status}" -eq 0 ]
+    [ "${output}" = "" ]
+    [ "${stderr}" = "" ]
+}
+
 run_cli() {
     bats_require_minimum_version 1.5.0
     run --keep-empty-lines --separate-stderr "${GOFORM_BIN}" "$@"

@@ -14,6 +14,7 @@ goform is a collection of my personal and opinionated linter and formatter rules
 | `fixturedata`                   | lint   | Flags inline constant strings in test files at 10 lines or 1024 bytes. Suggests reading or embedding a file from `testdata`.                   |
 | `namedreturns`                  | lint   | Requires a name for each result in signatures with three or more results. Blank identifiers (`_`) do not count as names.                       |
 | `receivernames`                 | lint   | Requires one- or two-letter lowercase receiver names derived from the type's CamelCase words.                                                  |
+| `structreturn`                  | lint   | Flags functions that return structs with three or more fields by value. Exempts methods that return their receiver's struct type.              |
 | `valuereceiver`                 | lint   | Prefers value receivers for small structs whose methods only read their fields.                                                                |
 
 The struct rule uses type information from the input file. If it cannot resolve
@@ -52,6 +53,14 @@ The optional second letter must be the following letter or the next word's
 initial. Initialisms count as one word. For `ResponseWriter`, `r`, `w`, `re`,
 `rw`, and `wr` are valid. For `API`, `a` and `ap` are valid, but `p` is not.
 The rule permits unnamed receivers, rejects `_`, and ignores generated files.
+
+`structreturn` checks function declarations and literals. It counts direct fields,
+including each name in a grouped declaration and each embedded field.
+It exempts methods on `T` or `*T` that return `T`, including type aliases.
+Other struct results from those methods still get warnings.
+It ignores generated files.
+Field count is a heuristic for copy cost, rather than a byte count.
+The rule reports findings without an automatic fix.
 
 `valuereceiver` checks structs up to 128 bytes on the target architecture in each
 analyzed package variant. It checks both pointer and value methods across files.
