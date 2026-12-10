@@ -6,7 +6,10 @@ import (
 	"go/ast"
 	"go/token"
 	"go/types"
+	"unicode/utf8"
 )
+
+const structLiteralLimit = 60
 
 type splitStructLiterals struct{}
 
@@ -14,12 +17,21 @@ func (splitStructLiterals) edits(s source) []edit {
 	var resolved literalTypes
 	var edits []edit
 	var measureFrom token.Pos
-	ast.PreorderStack(s.tree, nil, func(node ast.Node, _ []ast.Node) bool {
+	ast.PreorderStack(s.tree, nil, func(node ast.Node, stack []ast.Node) bool {
 		if node.Pos() < measureFrom {
 			return false
 		}
 		lit, ok := node.(*ast.CompositeLit)
-		if !ok || len(lit.Elts) == 0 || s.line(lit.Lbrace) == s.line(lit.Rbrace) {
+		if !ok || len(lit.Elts) == 0 {
+			return true
+		}
+		start := lit.Pos()
+		if parent, ok := stack[len(stack)-1].(*ast.UnaryExpr); ok && parent.Op == token.AND {
+			start = parent.Pos()
+		}
+		if s.line(lit.Lbrace) == s.line(lit.Rbrace) &&
+			(s.line(start) != s.line(lit.Rbrace) ||
+				utf8.RuneCount(s.between(start, lit.End())) <= structLiteralLimit) {
 			return true
 		}
 		list := delimitedList{open: lit.Lbrace, close: lit.Rbrace, items: make([]listItem, len(lit.Elts))}
@@ -78,6 +90,10 @@ func (t *literalTypes) isStruct(s source, lit *ast.CompositeLit) bool {
 			return false
 		}
 		if _, ok := field.Key.(*ast.Ident); !ok {
+			return false
+		}
+		// Only collection elements can omit the type of a nested composite literal.
+		if value, ok := field.Value.(*ast.CompositeLit); ok && value.Type == nil {
 			return false
 		}
 	}
