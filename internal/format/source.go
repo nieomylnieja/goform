@@ -10,10 +10,9 @@ import (
 )
 
 type source struct {
-	text     []byte
-	file     *token.File
-	tree     *ast.File
-	selected []bool
+	text []byte
+	file *token.File
+	tree *ast.File
 }
 
 func (s source) apply(edits []edit) []byte {

@@ -12,40 +12,34 @@ import (
 
 type ifElseToSwitch struct{}
 
-func (ifElseToSwitch) edits(s source) []edit {
+func (ifElseToSwitch) edits(s source) []editGroup {
 	var conditions switchConditionTypes
-	var edits []edit
-	var measureFrom token.Pos
+	var groups []editGroup
 	ast.PreorderStack(s.tree, nil, func(node ast.Node, stack []ast.Node) bool {
-		if node.Pos() < measureFrom {
-			return false
-		}
 		stmt, ok := node.(*ast.IfStmt)
-		if !ok || stmt.Else == nil || hasOuterBreak(stmt) {
+		if !ok || stmt.Else == nil {
 			return true
 		}
 		if parent, ok := stack[len(stack)-1].(*ast.IfStmt); ok && parent.Else == stmt {
 			return true
 		}
-		if !conditions.canSwitch(s, stmt) {
+		if hasOuterBreak(stmt) || !conditions.canSwitch(s, stmt) {
 			return true
 		}
 		initializers := conditions.initializers(s, stmt, stack)
 		scoped := len(initializers) > 0 && conditions.initializersNeedBlock(stack, initializers)
-		changes := []edit{
-			{
-				start: stmt.Pos(), end: stmt.End(),
-				text: rewriteIfElse(s, stmt, conditions.tag(s, stmt, len(initializers) > 0), initializers, scoped),
+		groups = append(groups, editGroup{
+			start: stmt.Pos(), end: stmt.End(),
+			edits: []edit{
+				{
+					start: stmt.Pos(), end: stmt.End(),
+					text: rewriteIfElse(s, stmt, conditions.tag(s, stmt, len(initializers) > 0), initializers, scoped),
+				},
 			},
-		}
-		if !s.allows(changes) {
-			return true
-		}
-		edits = append(edits, changes...)
-		measureFrom = s.lineEnd(s.line(stmt.End())) + 1
-		return false
+		})
+		return true
 	})
-	return edits
+	return groups
 }
 
 func hasOuterBreak(stmt *ast.IfStmt) bool {

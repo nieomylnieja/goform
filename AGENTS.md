@@ -7,11 +7,16 @@ Update its rule table when adding a rule or changing its contract.
 
 - Give each rule one camelCase name. Use it for the unexported type,
   `internal/format/<name>.go`, its Markdown fixture, and its README entry.
-  Give the type an `edits(source) []edit` method.
+  Give the type an `edits(source) []editGroup` method.
   Register it in the rule list in [format.go](internal/format/format.go).
-- Return nonoverlapping edits against the current source positions.
-  Return no edits when the source already satisfies the rule.
-  `Format` applies the first rule with edits, reparses, and repeats.
+- Return atomic groups of nonoverlapping edits against the current source positions.
+  Order groups by their start position and cover the syntax whose layout informed
+  their edits with each group's range.
+  Include nested candidates even when they overlap an enclosing group.
+  Return no groups when the source already satisfies the rule.
+  `Format` filters groups by the line selection and batches groups on separate
+  source lines. It reparses after each batch, then repeats.
+  Keep selection policy in the formatting engine.
   Keep rules convergent and check interactions with existing rules.
 - Reuse [source.go](internal/format/source.go) and
   [list.go](internal/format/list.go) for source ranges, indentation, and lists.

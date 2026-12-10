@@ -33,3 +33,20 @@ func partial() {
 	consume("a long argument that would require wrapping this call but leave its unchanged closing parenthesis on another line",
 		"unchanged")
 }
+
+var nested = struct {
+	Inner record
+	Other int
+}{
+	Inner: record{
+		X: 10, Y: 20,
+	}, Other: 3,
+}
+
+func joined(values ...string) string { return "" }
+
+func nestedCalls() {
+	consume(
+		joined("a long argument to force wrapping of this nested function call", "another long argument to force wrapping of this nested function call"),
+		"unchanged")
+}

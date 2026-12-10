@@ -13,9 +13,17 @@ type edit struct {
 	text       string
 }
 
-// A formattingRule returns nonoverlapping edits against the current source positions.
+// An editGroup is one atomic transformation with nonoverlapping edits.
+// Its range covers the syntax whose layout informed the edits.
+type editGroup struct {
+	start, end token.Pos
+	edits      []edit
+}
+
+// A formattingRule proposes groups in source order against the current positions.
+// Groups may overlap, including nested candidates. The engine batches groups on separate lines.
 type formattingRule interface {
-	edits(source) []edit
+	edits(source) []editGroup
 }
 
 // Format applies custom formatting rules to a complete Go source file.
@@ -38,11 +46,19 @@ func formatLines(src []byte, ranges []gitdiff.Range) ([]byte, error) {
 		if err != nil {
 			return nil, err
 		}
-		s := source{text: src, file: files.File(tree.Pos()), tree: tree, selected: selected}
+		s := source{text: src, file: files.File(tree.Pos()), tree: tree}
 		// A later rule can introduce line breaks that an earlier rule needs to handle.
 		var edits []edit
 		for _, rule := range rules {
-			edits = rule.edits(s)
+			var throughLine int
+			for _, group := range rule.edits(s) {
+				if s.line(group.start) <= throughLine || len(group.edits) == 0 || !selected.allows(s, group.edits) {
+					continue
+				}
+				edits = append(edits, group.edits...)
+				// Nested and same-line candidates need the new layout before measurement.
+				throughLine = s.line(group.end)
+			}
 			if len(edits) > 0 {
 				break
 			}
@@ -51,6 +67,6 @@ func formatLines(src []byte, ranges []gitdiff.Range) ([]byte, error) {
 			return src, nil
 		}
 		src = s.apply(edits)
-		selected = s.selectionAfter(edits, len(src))
+		selected = selected.after(s, edits, len(src))
 	}
 }

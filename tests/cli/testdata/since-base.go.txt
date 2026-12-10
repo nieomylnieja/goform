@@ -33,3 +33,20 @@ func partial() {
 	consume("short",
 		"unchanged")
 }
+
+var nested = struct {
+	Inner record
+	Other int
+}{
+	Inner: record{
+		X: 1, Y: 2,
+	}, Other: 3,
+}
+
+func joined(values ...string) string { return "" }
+
+func nestedCalls() {
+	consume(
+		joined("short"),
+		"unchanged")
+}
