@@ -1,0 +1,9 @@
+package example
+
+func formatSettings(
+	contextName string,
+	accountName string,
+	organizationName string,
+	deploymentName string,
+	sourceName string,
+) {}

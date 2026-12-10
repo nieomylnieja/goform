@@ -1,6 +1,44 @@
 {
   "lockfile_version": "1",
   "packages": {
+    "bats@1.14.0": {
+      "last_modified": "2026-10-02T22:55:44Z",
+      "resolved": "github:NixOS/nixpkgs/55ba7f49ef2962b42cbd126522b7df5f95037679#bats",
+      "source": "devbox-search",
+      "version": "1.14.0",
+      "systems": {
+        "aarch64-darwin": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/xx5dj54a51a76xwa2b3j1ryflxf7y7k7-bats-1.14.0",
+              "default": true
+            }
+          ],
+          "store_path": "/nix/store/xx5dj54a51a76xwa2b3j1ryflxf7y7k7-bats-1.14.0"
+        },
+        "aarch64-linux": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/iy5vg2iflawkr28g09xz7rgwiwpwdlmc-bats-1.14.0",
+              "default": true
+            }
+          ],
+          "store_path": "/nix/store/iy5vg2iflawkr28g09xz7rgwiwpwdlmc-bats-1.14.0"
+        },
+        "x86_64-linux": {
+          "outputs": [
+            {
+              "name": "out",
+              "path": "/nix/store/bxnn8q58r05ryf9s6z4hg87ip5s6y1fi-bats-1.14.0",
+              "default": true
+            }
+          ],
+          "store_path": "/nix/store/bxnn8q58r05ryf9s6z4hg87ip5s6y1fi-bats-1.14.0"
+        }
+      }
+    },
     "cspell@10.5.2": {
       "last_modified": "2026-11-28T20:25:06Z",
       "resolved": "github:NixOS/nixpkgs/9de57ddbd4f8f6001f08020a2db0187e2e499888#cspell",
