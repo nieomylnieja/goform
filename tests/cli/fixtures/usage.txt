@@ -1,0 +1,5 @@
+Usage: goform <command>
+
+Commands:
+  fmt   Format Go source files
+  lint  Check Go packages

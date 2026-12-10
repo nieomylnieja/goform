@@ -49,3 +49,21 @@ Pass Go package patterns to check other packages.
 ```sh
 goform lint ./...
 ```
+
+## Tests
+
+Run the unit and CLI suites in the Devbox environment:
+
+```sh
+devbox run -- just test
+```
+
+The Bats suite checks general CLI behavior. Go unit tests cover individual rules.
+Run only the CLI suite, or select tests by name:
+
+```sh
+devbox run -- just test-cli
+devbox run -- just test-cli --filter 'fmt'
+```
+
+`just test-cli` builds the binary before it runs Bats.

@@ -41,10 +41,19 @@ release:
     @{{ print_step }} "Releasing binary"
     goreleaser release --snapshot --clean
 
+# Run unit and CLI tests
+test: test-unit test-cli
+
 # Run all unit tests
-test:
+test-unit:
     @{{ print_step }} "Running unit tests"
     go test -race -cover ./...
+
+# Run CLI tests, optionally passing Bats options
+[positional-arguments]
+test-cli *args: build
+    @{{ print_step }} "Running CLI tests"
+    bats "$@" tests/cli
 
 # Run benchmark tests
 test-benchmark:

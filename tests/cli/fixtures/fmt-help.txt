@@ -1,0 +1,4 @@
+Usage: goform fmt [path]
+       goform fmt -w path
+Format Go source from a file, directory tree, or standard input. Print the result by default.
+  -w	write formatted source back to the source files
