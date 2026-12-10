@@ -1,0 +1,56 @@
+package example
+
+type record struct{ X, Y int }
+type options struct{ Label string }
+
+var unchangedInline = options{Label: "Preserve this long literal because its source line did not change"}
+var changedInline = &options{Label: "short"}
+
+var unchanged = record{
+	X: 1, Y: 2,
+}
+
+var changed = record{
+	X: 3, Y: 4,
+}
+
+func consume(values ...string) {}
+
+func calls() {
+	consume("short")
+}
+
+func branches(n int) int {
+	if n == 1 {
+		return 1
+	} else {
+		return 2
+	}
+}
+
+func flags(a, b, c bool) bool {
+	return a && b &&
+		c
+}
+
+func partial() {
+	consume("short",
+		"unchanged")
+}
+
+var nested = struct {
+	Inner record
+	Other int
+}{
+	Inner: record{
+		X: 1, Y: 2,
+	}, Other: 3,
+}
+
+func joined(values ...string) string { return "" }
+
+func nestedCalls() {
+	consume(
+		joined("short"),
+		"unchanged")
+}

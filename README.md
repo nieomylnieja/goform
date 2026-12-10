@@ -10,30 +10,9 @@ go install github.com/nieomylnieja/goform/cmd/goform@latest
 
 ## Usage
 
-This project assumes your formatting workflow uses `gofmt`, `gofumpt`, `golines`,
-and `goimports`. Run those tools before `goform fmt`.
-
 ```sh
 goform fmt example.go
-goform fmt .
-goform fmt < example.go
-```
-
-All three commands write the formatted source to standard output.
-For a directory path, `goform fmt` searches subdirectories for `.go` files.
-It includes symlinks to regular files and skips names that start with `.`.
-
-Use `-w` to save the formatted source to the source files.
-
-```sh
-goform fmt -w example.go
 goform fmt -w .
-```
-
-Run `goform lint` from a Go module to check the current package, including its tests.
-Pass Go package patterns to check other packages.
-
-```sh
 goform lint ./...
 ```
 
@@ -56,3 +35,63 @@ goform lint ./...
 For unresolved types, it treats literals with identifier keys as structs.
 Imported positional structs can stay compact, and imported maps with identifier
 keys can wrap.
+
+## Command details
+
+### Formatting
+
+This project assumes your formatting workflow uses `gofmt`, `gofumpt`, `golines`,
+and `goimports`. Run those tools before `goform fmt`.
+
+```sh
+goform fmt example.go
+goform fmt .
+goform fmt < example.go
+```
+
+All three commands write the formatted source to standard output.
+For a directory path, `goform fmt` searches subdirectories for `.go` files.
+It includes symlinks to regular files and skips names that start with `.`.
+
+Use `-w` to save the formatted source to the source files.
+
+```sh
+goform fmt -w example.go
+goform fmt -w .
+```
+
+### Linting
+
+Run `goform lint` from a Go module to check the current package, including its tests.
+Pass Go package patterns to check other packages.
+
+```sh
+goform lint ./...
+```
+
+### Changes since a Git ref
+
+Use `-since <ref>` to restrict either command to lines changed since the common
+ancestor of `HEAD` and a Git ref:
+
+```sh
+goform fmt -since origin/main -w .
+goform lint -since origin/main ./...
+```
+
+Git must be available, and both refs must exist locally with a common ancestor.
+The comparison includes committed, staged, and unstaged changes, plus untracked
+Go files that Git does not ignore. Deleted lines do not select adjacent lines.
+Renamed files select only changed lines when Git recognizes the rename.
+
+The formatter leaves unchanged lines intact. It skips a transformation if any
+of its edits would touch an unchanged line. Lines produced by an accepted edit
+remain eligible for later rules. With `-since`, `fmt` requires a file or directory
+path and prints only changed files unless `-w` is set.
+It skips symlink files because changes to a link do not describe source changes
+in its target.
+
+The linter still loads and analyzes complete packages, including their tests.
+It reports only findings whose starting line changed. Package-loading and
+analysis errors remain visible. Without a package pattern, `lint -since <ref>`
+checks the current package.

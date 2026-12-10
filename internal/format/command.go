@@ -10,12 +10,20 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+
+	"github.com/nieomylnieja/goform/internal/gitdiff"
 )
 
 // RunCommand runs the fmt subcommand and returns its exit code.
 func RunCommand(args []string) int {
 	flags := flag.NewFlagSet("goform fmt", flag.ContinueOnError)
 	write := flags.Bool("w", false, "write formatted source back to the source files")
+	var changed gitdiff.Lines
+	flags.Func("since", "format only lines changed since the merge base of HEAD and Git ref", func(ref string) error {
+		var err error
+		changed, err = gitdiff.Since(ref)
+		return err
+	})
 	flags.Usage = func() {
 		_, _ = fmt.Fprint(
 			flags.Output(),
@@ -34,7 +42,11 @@ func RunCommand(args []string) int {
 	if !ok {
 		return 2
 	}
-	if err := formatPath(name, *write); err != nil {
+	if changed != nil && (name == "" || name == "-") {
+		_, _ = fmt.Fprintln(flags.Output(), "goform fmt: -since requires a path")
+		return 2
+	}
+	if err := formatPath(name, *write, changed); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
@@ -54,9 +66,9 @@ func validateFormatArgs(flags *flag.FlagSet, write bool) (name string, ok bool) 
 	return name, true
 }
 
-func formatPath(name string, write bool) error {
+func formatPath(name string, write bool, changed gitdiff.Lines) error {
 	if name == "" || name == "-" {
-		return formatInput(name, write)
+		return formatInput(name, write, nil)
 	}
 
 	var formatErrs []error
@@ -80,7 +92,18 @@ func formatPath(name string, write bool) error {
 				return nil
 			}
 		}
-		if err := formatInput(path, write); err != nil {
+		var ranges []gitdiff.Range
+		if changed != nil {
+			absolute, err := gitdiff.SourcePath(path)
+			if err != nil {
+				return err
+			}
+			ranges = changed[absolute]
+			if len(ranges) == 0 {
+				return nil
+			}
+		}
+		if err := formatInput(path, write, ranges); err != nil {
 			formatErrs = append(formatErrs, err)
 		}
 		return nil
@@ -88,7 +111,7 @@ func formatPath(name string, write bool) error {
 	return errors.Join(append(formatErrs, walkErr)...)
 }
 
-func formatInput(name string, write bool) error {
+func formatInput(name string, write bool, ranges []gitdiff.Range) error {
 	if write {
 		info, err := os.Stat(name)
 		if err != nil {
@@ -111,7 +134,7 @@ func formatInput(name string, write bool) error {
 	if err != nil {
 		return err
 	}
-	formatted, err := Format(src)
+	formatted, err := formatLines(src, ranges)
 	if err != nil {
 		return fmt.Errorf("%s: %w", name, err)
 	}

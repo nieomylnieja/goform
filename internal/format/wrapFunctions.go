@@ -13,7 +13,7 @@ const lineLimit = 120
 
 type wrapFunctions struct{}
 
-func (r wrapFunctions) edits(s source) []edit {
+func (r wrapFunctions) edits(s source) []editGroup {
 	var inlineCallStarts []token.Pos
 	for node := range ast.Preorder(s.tree) {
 		// A later call can shorten its opening line only when an argument starts on that line.
@@ -24,12 +24,8 @@ func (r wrapFunctions) edits(s source) []edit {
 	}
 	slices.Sort(inlineCallStarts)
 
-	var edits []edit
-	var measureFrom token.Pos
+	var groups []editGroup
 	ast.PreorderStack(s.tree, nil, func(node ast.Node, stack []ast.Node) bool {
-		if node.Pos() < measureFrom {
-			return false
-		}
 		var changes []edit
 		switch n := node.(type) {
 		case *ast.FuncDecl:
@@ -51,12 +47,10 @@ func (r wrapFunctions) edits(s source) []edit {
 		if len(changes) == 0 {
 			return true
 		}
-		edits = append(edits, changes...)
-		// Measure nested and neighboring lists after the current line moves.
-		measureFrom = s.lineEnd(s.line(node.End())) + 1
-		return false
+		groups = append(groups, editGroup{start: node.Pos(), end: node.End(), edits: changes})
+		return true
 	})
-	return edits
+	return groups
 }
 
 func (wrapFunctions) callLineEnd(s source, callEnd token.Pos, callStarts []token.Pos) token.Pos {
