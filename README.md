@@ -14,7 +14,7 @@ goform is a collection of my personal and opinionated linter and formatter rules
 | `fixturedata`                   | lint   | Flags inline constant strings in test files at 10 lines or 1024 bytes. Suggests reading or embedding a file from `testdata`.                   |
 | `namedreturns`                  | lint   | Requires a name for each result in signatures with three or more results. Blank identifiers (`_`) do not count as names.                       |
 | `receivernames`                 | lint   | Requires one- or two-letter lowercase receiver names derived from the type's CamelCase words.                                                  |
-| `valuereceiver`                 | lint   | Prefers value receivers for empty structs whose pointer methods do not use their receiver.                                                     |
+| `valuereceiver`                 | lint   | Prefers value receivers for small structs whose methods only read their fields.                                                                |
 
 The struct rule uses type information from the input file. If it cannot resolve
 a type, it splits a multiline literal when every element has an identifier key.
@@ -53,10 +53,18 @@ initial. Initialisms count as one word. For `ResponseWriter`, `r`, `w`, `re`,
 `rw`, and `wr` are valid. For `API`, `a` and `ap` are valid, but `p` is not.
 The rule permits unnamed receivers, rejects `_`, and ignores generated files.
 
-`valuereceiver` checks structs with no fields in each analyzed package variant.
-It skips a type if any pointer method uses its receiver or has no body.
-This includes methods in generated files, but generated methods are not reported.
-The rule has no automatic fix. Mixed receiver checks belong to `recvcheck`.
+`valuereceiver` checks structs up to 128 bytes on the target architecture in each
+analyzed package variant. It checks both pointer and value methods across files.
+If any method writes a field or needs the receiver's pointer, it skips the type.
+Calls between the type's own methods are allowed when all methods pass the checks.
+
+For structs with fields, the rule skips uncertain calls and writes through other
+references. Basic built-ins, type conversions, and writes to local values are
+allowed. Channel operations and iterator calls are skipped. Receiver aliases and
+captured receivers also prevent findings. The rule skips locks, imported struct
+fields, and nonempty generic structs. Generated methods affect the decision but
+are not reported. The rule has no automatic fix. Mixed receiver checks belong to
+`recvcheck`.
 
 ## Install
 
