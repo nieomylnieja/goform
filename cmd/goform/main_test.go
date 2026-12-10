@@ -169,6 +169,63 @@ func TestLintCommand(t *testing.T) {
 			t.Errorf("stderr = %q, want a structassert diagnostic in checks_test.go", stderr)
 		}
 	})
+
+	t.Run("named returns", func(t *testing.T) {
+		const diagnostic = "signatures with three or more results must name each result"
+		for _, tt := range []struct {
+			name     string
+			source   string
+			wantExit int
+		}{
+			{name: "no results", source: "func results() {}"},
+			{name: "one result", source: "func results() int { return 0 }"},
+			{name: "two results", source: "func results() (int, error) { return 0, nil }"},
+			{name: "three results", source: "func results() (int, string, error) { panic(0) }", wantExit: 3},
+			{name: "four results", source: "func results() (int, int, int, error) { panic(0) }", wantExit: 3},
+			{name: "named results", source: "func results() (count int, value string, err error) { return }"},
+			{name: "grouped names", source: "func results() (first, second, third int) { return }"},
+			{name: "four named results", source: "func results() (first, second, third int, err error) { return }"},
+			{name: "blank below threshold", source: "func results() (_, _ int) { return 0, 0 }"},
+			{name: "blank result", source: "func results() (first int, _ string, err error) { panic(0) }", wantExit: 3},
+			{name: "grouped blank name", source: "func results() (first, _, third int) { panic(0) }", wantExit: 3},
+			{name: "all blank names", source: "func results() (_, _, _ int) { panic(0) }", wantExit: 3},
+			{
+				name:     "method",
+				source:   "type value struct{}; func (value) results() (int, int, error) { panic(0) }",
+				wantExit: 3,
+			},
+			{name: "function literal", source: "var results = func() (int, int, error) { panic(0) }", wantExit: 3},
+			{name: "interface method", source: "type source interface { Results() (int, int, error) }", wantExit: 3},
+			{name: "function type", source: "type source func() (int, int, error)", wantExit: 3},
+			{name: "function alias", source: "type source = func() (int, int, error)", wantExit: 3},
+			{name: "callback parameter", source: "func use(source func() (int, int, error)) {}", wantExit: 3},
+			{name: "function field", source: "type value struct { source func() (int, int, error) }", wantExit: 3},
+			{
+				name:     "returned function",
+				source:   "func source() func() (int, int, error) { return nil }",
+				wantExit: 3,
+			},
+			{name: "generic function", source: "func results[T any]() (T, T, error) { panic(0) }", wantExit: 3},
+		} {
+			t.Run(tt.name, func(t *testing.T) {
+				file, _ := testSourceFile(t, "package example\n\n"+tt.source+"\n", false)
+				stdout, stderr := runGoform(t, bin, "", nil, tt.wantExit, "lint", file)
+				if stdout != "" {
+					t.Errorf("stdout = %q, want empty output", stdout)
+				}
+				if tt.wantExit == 0 {
+					if stderr != "" {
+						t.Errorf("stderr = %q, want empty output", stderr)
+					}
+					return
+				}
+				if !strings.HasPrefix(stderr, file+":3:") ||
+					!strings.HasSuffix(stderr, ": "+diagnostic+"\n") || strings.Count(stderr, "\n") != 1 {
+					t.Errorf("stderr = %q, want one namedreturns diagnostic on line 3 of %s", stderr, file)
+				}
+			})
+		}
+	})
 }
 
 func buildGoform(t *testing.T) string {
