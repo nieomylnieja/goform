@@ -43,12 +43,26 @@ Update its rule table when adding a rule or changing its contract.
   Put fixtures under `internal/lint/testdata/src/` and mark expected diagnostics
   with `// want "regexp"`. Include cases without diagnostics.
   Extend the local Testify stubs when a fixture needs another API signature.
-- For command behavior, extend [main_test.go](cmd/goform/main_test.go).
-  Its helpers build and run the binary to check exit status, output, and files.
+
+## CLI tests
+
+- Extend [main.bats](tests/cli/main.bats) for general command behavior:
+  arguments, stdin, stdout/stderr, exit status, and file effects.
+  Keep individual rule cases and diagnostic wording in the Go suites above.
+- Reuse `run_cli`, which runs the built binary and captures stdout and stderr
+  separately. Check `status` before `output` (stdout), `stderr`, and file contents.
+  Preserve captured trailing newlines in stdout assertions.
+- Each test runs in `BATS_TEST_TMPDIR`. Copy mutable fixtures from `TESTDATA`
+  before running commands that write files. Keep shared expected output in
+  `tests/cli/testdata/` and reuse `prepare_directory` or `prepare_lint_module`
+  for directory and package-loading cases.
 
 ## Verification
 
 Use [justfile](justfile) for formatting, test, and check recipes.
 [devbox.json](devbox.json) defines the development tools.
-Run the affected package tests first, then the full test suite for rule changes.
+Read [README.md](README.md#tests) for Devbox test commands and CLI test filtering.
+The combined test target runs both Go and Bats suites.
+The CLI target builds the binary before running Bats.
+Run the affected Go package tests first, then both suites for rule changes.
 Check Markdown fixtures as documentation as well as executable test data.
