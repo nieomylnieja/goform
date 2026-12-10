@@ -1,6 +1,7 @@
 package checks
 
 import (
+	"net/http"
 	"testing"
 	"time"
 
@@ -85,6 +86,61 @@ func TestDifferentStructs(t *testing.T) {
 	check.Equal(t, "ready", got[0].Name)
 	check.Equal(t, 200, got[1].Code)
 	check.True(t, got[0].Active)
+}
+
+func TestMapEntries(t *testing.T) {
+	type labels map[string]string
+	var got labels
+	check.Equal(t, "foo", got["yes"]) // want "consider comparing the whole map in one assertion"
+	require.Equal(t, "bar", got["no"])
+	check.Equal(t, "baz", got["maybe"])
+	check.Equal(t, "", got["other"])
+}
+
+func TestMapValuesWithFields(t *testing.T) {
+	var got struct{ Results map[string]result }
+	check.Equal(t, "ready", got.Results["first"].Name) // want "consider comparing the whole map in one assertion"
+	check.Equal(t, 200, got.Results["second"].Code)
+	check.True(t, got.Results["third"].Active)
+}
+
+func TestSeparateMapsAndSlice(t *testing.T) {
+	var first, second map[string]string
+	check.Equal(t, "foo", first["yes"])
+	check.Equal(t, "bar", second["no"])
+	check.Equal(t, "baz", first["maybe"])
+
+	var names []string
+	check.Equal(t, "foo", names[0])
+	check.Equal(t, "bar", names[1])
+	check.Equal(t, "baz", names[2])
+}
+
+func TestInterruptedMapRun(t *testing.T) {
+	var got map[string]string
+	check.Equal(t, got["yes"], got["no"])
+	check.Equal(t, "baz", got["maybe"])
+	got = nil
+	check.Equal(t, "foo", got["yes"])
+	check.Equal(t, "bar", got["no"])
+}
+
+func TestHTTPRequests(t *testing.T) {
+	var paths map[string]string
+	var handler http.HandlerFunc
+	check.HTTPStatusCode(t, handler, http.MethodGet, paths["first"], nil, http.StatusOK)
+	check.HTTPStatusCode(t, handler, http.MethodGet, paths["second"], nil, http.StatusOK)
+	check.HTTPStatusCode(t, handler, http.MethodGet, paths["third"], nil, http.StatusOK)
+}
+
+func TestHTTPStatusCodes(t *testing.T) {
+	var codes map[string]int
+	var handler http.HandlerFunc
+	check.HTTPStatusCode( // want "consider comparing the whole map in one assertion"
+		t, handler, http.MethodGet, "/first", nil, codes["first"],
+	)
+	check.HTTPStatusCode(t, handler, http.MethodGet, "/second", nil, codes["second"])
+	check.HTTPStatusCode(t, handler, http.MethodGet, "/third", nil, codes["third"])
 }
 
 func TestIndexedAndConvertedFields(t *testing.T) {
