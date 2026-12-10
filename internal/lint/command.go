@@ -6,8 +6,6 @@ import (
 	"os"
 
 	"golang.org/x/tools/go/analysis/multichecker"
-
-	"github.com/nieomylnieja/goform/internal/lint/structassert"
 )
 
 // RunCommand runs the lint subcommand and exits with the analysis driver's status.
@@ -18,5 +16,5 @@ func RunCommand(args []string) {
 	// The Go analysis driver reads process arguments and flags directly.
 	os.Args = append([]string{"goform lint"}, args...)
 	flag.CommandLine = flag.NewFlagSet(os.Args[0], flag.ExitOnError)
-	multichecker.Main(structassert.Analyzer)
+	multichecker.Main(structAssertAnalyzer)
 }

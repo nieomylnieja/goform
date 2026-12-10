@@ -4,9 +4,10 @@ goform is a collection of my personal and opinionated linter and formatter rules
 
 ## Rules
 
-| Rule                      | Column limit | Layout                             |
-|---------------------------|--------------|------------------------------------|
-| Wrap calls and signatures | 120          | One argument or parameter per line |
+| Rule                      | Command       | Behavior                                                                                                                                       |
+|---------------------------|---------------|------------------------------------------------------------------------------------------------------------------------------------------------|
+| Wrap calls and signatures | `goform fmt`  | Uses a 120-column limit and puts each wrapped argument, parameter, or result on its own line.                                                  |
+| `structassert`            | `goform lint` | Flags three or more consecutive Testify `assert` or `require` calls on fields of the same struct. Suggests one assertion for the whole struct. |
 
 ## Install
 
@@ -41,7 +42,3 @@ Pass Go package patterns to check other packages.
 ```sh
 goform lint ./...
 ```
-
-The `structassert` rule flags three or more consecutive Testify `assert` or `require`
-calls that check fields of the same struct. It suggests comparing the entire struct
-in one assertion.

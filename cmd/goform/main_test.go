@@ -144,7 +144,7 @@ func testFormatDirectory(t *testing.T, bin, input, formatted string) {
 
 func TestLintCommand(t *testing.T) {
 	bin := buildGoform(t)
-	fixtures, err := filepath.Abs("../../internal/lint/structassert/testdata")
+	fixtures, err := filepath.Abs("../../internal/lint/testdata")
 	if err != nil {
 		t.Fatal(err)
 	}

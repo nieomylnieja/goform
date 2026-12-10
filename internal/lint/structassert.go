@@ -1,5 +1,4 @@
-// Package structassert checks for consecutive field assertions on the same struct.
-package structassert
+package lint
 
 import (
 	"go/ast"
@@ -11,14 +10,13 @@ import (
 	"golang.org/x/tools/go/types/typeutil"
 )
 
-// Analyzer reports runs of at least three Testify field assertions on one struct.
-var Analyzer = &analysis.Analyzer{
+var structAssertAnalyzer = &analysis.Analyzer{
 	Name: "structassert",
 	Doc:  "check for consecutive assertions on fields of one struct",
-	Run:  run,
+	Run:  runStructAssert,
 }
 
-func run(pass *analysis.Pass) (any, error) {
+func runStructAssert(pass *analysis.Pass) (any, error) {
 	for _, file := range pass.Files {
 		for node := range ast.Preorder(file) {
 			switch node := node.(type) {
