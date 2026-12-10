@@ -166,7 +166,17 @@ func TestLintCommand(t *testing.T) {
 		}
 		if !strings.Contains(stderr, "checks_test.go:") ||
 			!strings.Contains(stderr, "consider comparing the whole struct in one assertion") {
-			t.Errorf("stderr = %q, want a structassert diagnostic in checks_test.go", stderr)
+			t.Errorf("stderr = %q, want a struct diagnostic in checks_test.go", stderr)
+		}
+		if !strings.Contains(stderr, "consider comparing the whole map in one assertion") {
+			t.Errorf("stderr = %q, want a map diagnostic", stderr)
+		}
+	})
+
+	t.Run("disabled rule skips findings", func(t *testing.T) {
+		stdout, stderr := runGoform(t, bin, dir, nil, 0, "lint", "-assertcheck=false", "./...")
+		if stdout != "" || stderr != "" {
+			t.Errorf("lint printed output with assertcheck disabled\nstdout: %s\nstderr: %s", stdout, stderr)
 		}
 	})
 

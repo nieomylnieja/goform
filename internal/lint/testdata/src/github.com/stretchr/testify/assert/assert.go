@@ -1,6 +1,10 @@
 package assert
 
-import "time"
+import (
+	"net/http"
+	"net/url"
+	"time"
+)
 
 type TestingT interface {
 	Errorf(format string, args ...any)
@@ -12,5 +16,15 @@ func Equalf(t TestingT, expected, actual any, msg string, args ...any) bool {
 }
 func True(t TestingT, value bool, msgAndArgs ...any) bool { return false }
 func Eventually(t TestingT, condition func() bool, waitFor, tick time.Duration, msgAndArgs ...any) bool {
+	return false
+}
+func HTTPStatusCode(
+	t TestingT,
+	handler http.HandlerFunc,
+	method, path string,
+	values url.Values,
+	statusCode int,
+	msgAndArgs ...any,
+) bool {
 	return false
 }

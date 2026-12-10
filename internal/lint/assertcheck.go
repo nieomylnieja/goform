@@ -10,13 +10,13 @@ import (
 	"golang.org/x/tools/go/types/typeutil"
 )
 
-var structAssertAnalyzer = &analysis.Analyzer{
-	Name: "structassert",
-	Doc:  "check for consecutive assertions on fields of one struct",
-	Run:  runStructAssert,
+var assertCheckAnalyzer = &analysis.Analyzer{
+	Name: "assertcheck",
+	Doc:  "check for consecutive assertions on fields of one struct or entries of one map",
+	Run:  runAssertCheck,
 }
 
-func runStructAssert(pass *analysis.Pass) (any, error) {
+func runAssertCheck(pass *analysis.Pass) (any, error) {
 	for _, file := range pass.Files {
 		for node := range ast.Preorder(file) {
 			switch node := node.(type) {
@@ -38,13 +38,18 @@ type assertionRun struct {
 	start token.Pos
 }
 
+type assertionOwner struct {
+	path string
+	kind string
+}
+
 func checkStatements(pass *analysis.Pass, statements []ast.Stmt) {
 	const minChecks = 3
-	runs := make(map[string]assertionRun)
+	runs := make(map[assertionOwner]assertionRun)
 	for i, statement := range statements {
 		reported := false
 		for _, arg := range assertionArgs(pass.TypesInfo, statement) {
-			for _, owner := range appendFieldOwners(nil, pass.TypesInfo, arg) {
+			for _, owner := range appendAssertionOwners(nil, pass.TypesInfo, arg, true) {
 				run := runs[owner]
 				if run.count == 0 || run.last < i-1 {
 					run = assertionRun{last: i - 1, start: statement.Pos()}
@@ -58,7 +63,7 @@ func checkStatements(pass *analysis.Pass, statements []ast.Stmt) {
 				if run.count == minChecks && !reported {
 					pass.Report(analysis.Diagnostic{
 						Pos:     run.start,
-						Message: "consider comparing the whole struct in one assertion",
+						Message: "consider comparing the whole " + owner.kind + " in one assertion",
 					})
 					reported = true
 				}
@@ -102,11 +107,13 @@ func assertionArgs(info *types.Info, statement ast.Stmt) []ast.Expr {
 		end -= 2 // Exclude the timeout and polling interval.
 	case "InDelta", "InDeltaMapValues", "InDeltaSlice", "InEpsilon", "InEpsilonSlice", "WithinDuration":
 		end-- // Exclude the tolerance.
+	case "HTTPBodyContains", "HTTPBodyNotContains", "HTTPError", "HTTPRedirect", "HTTPStatusCode", "HTTPSuccess":
+		start = 4 // Exclude the handler and the request parameters.
 	}
 	if sig.Recv() == nil {
-		start = 1 // The first argument is the test context.
+		start++ // The first argument is the test context.
 	} else if info.TypeOf(call.Fun).(*types.Signature).Params().Len() > sig.Params().Len() {
-		start, end = 1, end+1 // A method expression takes the receiver as its first argument.
+		start, end = start+1, end+1 // A method expression takes the receiver as its first argument.
 	}
 	if end <= start || end > len(call.Args) {
 		return nil
@@ -114,36 +121,50 @@ func assertionArgs(info *types.Info, statement ast.Stmt) []ast.Expr {
 	return call.Args[start:end]
 }
 
-func appendFieldOwners(owners []string, info *types.Info, expr ast.Expr) []string {
+func appendAssertionOwners(
+	owners []assertionOwner,
+	info *types.Info,
+	expr ast.Expr,
+	includeFields bool,
+) []assertionOwner {
 	switch expr := ast.Unparen(expr).(type) {
 	case *ast.BinaryExpr:
-		owners = appendFieldOwners(owners, info, expr.X)
-		return appendFieldOwners(owners, info, expr.Y)
+		owners = appendAssertionOwners(owners, info, expr.X, includeFields)
+		return appendAssertionOwners(owners, info, expr.Y, includeFields)
 	case *ast.UnaryExpr:
-		return appendFieldOwners(owners, info, expr.X)
+		return appendAssertionOwners(owners, info, expr.X, includeFields)
 	case *ast.StarExpr:
-		return appendFieldOwners(owners, info, expr.X)
+		return appendAssertionOwners(owners, info, expr.X, includeFields)
 	case *ast.IndexExpr:
-		return appendFieldOwners(owners, info, expr.X)
+		// Only map indexes support the comma-ok form.
+		if info.Types[expr].HasOk() {
+			owners = appendOwner(owners, expr.X, "map")
+		}
+		return appendAssertionOwners(owners, info, expr.X, includeFields)
 	case *ast.SliceExpr:
-		return appendFieldOwners(owners, info, expr.X)
+		return appendAssertionOwners(owners, info, expr.X, includeFields)
 	case *ast.CallExpr:
 		builtin, _ := typeutil.Callee(info, expr).(*types.Builtin)
 		if info.Types[expr.Fun].IsType() || (builtin != nil && (builtin.Name() == "len" || builtin.Name() == "cap")) {
-			return appendFieldOwners(owners, info, expr.Args[0])
+			return appendAssertionOwners(owners, info, expr.Args[0], includeFields)
 		}
 	case *ast.SelectorExpr:
 		selection := info.Selections[expr]
-		if selection == nil || selection.Kind() != types.FieldVal {
-			return owners
+		if includeFields && selection != nil && selection.Kind() == types.FieldVal {
+			owner := ast.Unparen(expr.X)
+			if pointer, ok := owner.(*ast.StarExpr); ok {
+				owner = pointer.X
+			}
+			owners = appendOwner(owners, owner, "struct")
 		}
-		owner := ast.Unparen(expr.X)
-		if pointer, ok := owner.(*ast.StarExpr); ok {
-			owner = pointer.X
-		}
-		if path := valuePath(owner); path != "" {
-			return append(owners, path)
-		}
+		return appendAssertionOwners(owners, info, expr.X, false)
+	}
+	return owners
+}
+
+func appendOwner(owners []assertionOwner, expr ast.Expr, kind string) []assertionOwner {
+	if path := valuePath(expr); path != "" {
+		return append(owners, assertionOwner{path: path, kind: kind})
 	}
 	return owners
 }
