@@ -13,6 +13,7 @@ goform is a collection of my personal and opinionated linter and formatter rules
 | `assertcheck`                   | lint   | Flags three or more consecutive Testify assertions on fields of one struct or entries of one map. Suggests one assertion for the whole value.  |
 | `fixturedata`                   | lint   | Flags inline constant strings in test files at 10 lines or 1024 bytes. Suggests reading or embedding a file from `testdata`.                   |
 | `namedreturns`                  | lint   | Requires a name for each result in signatures with three or more results. Blank identifiers (`_`) do not count as names.                       |
+| `receivernames`                 | lint   | Requires one- or two-letter lowercase receiver names derived from the type's CamelCase words.                                                  |
 
 The struct rule uses type information from the input file. If it cannot resolve
 a type, it splits a multiline literal when every element has an identifier key.
@@ -42,6 +43,14 @@ Type checks use only the input file; they do not load other package files.
 files. It measures decoded string contents, including whitespace, without parsing
 the data format. It ignores generated files and reports findings without changing
 files.
+
+`receivernames` enforces a strict form of the
+[Google receiver-name guidance](https://google.github.io/styleguide/go/decisions#receiver-names).
+The first letter must start a CamelCase word in the receiver type's name.
+The optional second letter must be the following letter or the next word's
+initial. Initialisms count as one word. For `ResponseWriter`, `r`, `w`, `re`,
+`rw`, and `wr` are valid. For `API`, `a` and `ap` are valid, but `p` is not.
+The rule permits unnamed receivers, rejects `_`, and ignores generated files.
 
 ## Install
 
