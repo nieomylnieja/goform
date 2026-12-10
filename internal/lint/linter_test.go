@@ -21,3 +21,7 @@ func TestFixtureData(t *testing.T) {
 func TestReceiverNames(t *testing.T) {
 	analysistest.Run(t, analysistest.TestData(), receiverNamesAnalyzer, "receivernames")
 }
+
+func TestValueReceiver(t *testing.T) {
+	analysistest.Run(t, analysistest.TestData(), valueReceiverAnalyzer, "valuereceiver")
+}

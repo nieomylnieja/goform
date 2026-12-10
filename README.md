@@ -14,6 +14,7 @@ goform is a collection of my personal and opinionated linter and formatter rules
 | `fixturedata`                   | lint   | Flags inline constant strings in test files at 10 lines or 1024 bytes. Suggests reading or embedding a file from `testdata`.                   |
 | `namedreturns`                  | lint   | Requires a name for each result in signatures with three or more results. Blank identifiers (`_`) do not count as names.                       |
 | `receivernames`                 | lint   | Requires one- or two-letter lowercase receiver names derived from the type's CamelCase words.                                                  |
+| `valuereceiver`                 | lint   | Prefers value receivers for empty structs whose pointer methods do not use their receiver.                                                     |
 
 The struct rule uses type information from the input file. If it cannot resolve
 a type, it splits a multiline literal when every element has an identifier key.
@@ -51,6 +52,11 @@ The optional second letter must be the following letter or the next word's
 initial. Initialisms count as one word. For `ResponseWriter`, `r`, `w`, `re`,
 `rw`, and `wr` are valid. For `API`, `a` and `ap` are valid, but `p` is not.
 The rule permits unnamed receivers, rejects `_`, and ignores generated files.
+
+`valuereceiver` checks structs with no fields in each analyzed package variant.
+It skips a type if any pointer method uses its receiver or has no body.
+This includes methods in generated files, but generated methods are not reported.
+The rule has no automatic fix. Mixed receiver checks belong to `recvcheck`.
 
 ## Install
 
