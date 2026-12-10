@@ -4,10 +4,14 @@ goform is a collection of my personal and opinionated linter and formatter rules
 
 ## Rules
 
-| Rule                      | Command       | Behavior                                                                                                                                       |
-|---------------------------|---------------|------------------------------------------------------------------------------------------------------------------------------------------------|
-| Wrap calls and signatures | `goform fmt`  | Uses a 120-column limit and puts each wrapped argument, parameter, or result on its own line.                                                  |
-| `structassert`            | `goform lint` | Flags three or more consecutive Testify `assert` or `require` calls on fields of the same struct. Suggests one assertion for the whole struct. |
+| Rule                            | Command       | Behavior                                                                                                                                       |
+|---------------------------------|---------------|------------------------------------------------------------------------------------------------------------------------------------------------|
+| Wrap calls and signatures       | `goform fmt`  | Uses a 120-column limit and puts each wrapped argument, parameter, or result on its own line.                                                  |
+| Split multiline struct literals | `goform fmt`  | Puts each field of a multiline struct literal on its own line and preserves single-line literals at any width.                                 |
+| `structassert`                  | `goform lint` | Flags three or more consecutive Testify `assert` or `require` calls on fields of the same struct. Suggests one assertion for the whole struct. |
+
+The struct rule uses type information from the input file. If it cannot resolve
+a type, it splits a multiline literal when every element has an identifier key.
 
 ## Install
 
@@ -17,7 +21,8 @@ go install github.com/nieomylnieja/goform/cmd/goform@latest
 
 ## Usage
 
-Run `goform fmt` after your usual Go formatter to apply these rules.
+This project assumes your formatting workflow uses `gofmt`, `gofumpt`, `golines`,
+and `goimports`. Run those tools before `goform fmt`.
 
 ```sh
 goform fmt example.go
