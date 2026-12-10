@@ -30,7 +30,7 @@ func TestIfElseToSwitchPreservesCRLF(t *testing.T) {
 		"\tif value == `first\r\n\tsecond` {\r\n\t\treturn `first\r\n\tsecond`\r\n" +
 		"\t} else /* hello\r\n  world */ // after else\r\n\t{\r\n\t\treturn \"last\"\r\n\t}\r\n}\r\n"
 	want := "package p\r\n\r\nfunc f(value string) string {\r\n" +
-		"\tswitch {\r\n\tcase value == `first\r\n\tsecond`:\r\n\t\treturn `first\r\n\tsecond`\r\n" +
+		"\tswitch value {\r\n\tcase `first\r\n\tsecond`:\r\n\t\treturn `first\r\n\tsecond`\r\n" +
 		"\t/* hello\r\n  world */\r\n\t// after else\r\n\tdefault:\r\n\t\treturn \"last\"\r\n\t}\r\n}\r\n"
 	got, err := goform.Format([]byte(input))
 	if err != nil {

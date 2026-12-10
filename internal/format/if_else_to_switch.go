@@ -3,6 +3,7 @@ package format
 import (
 	"bytes"
 	"go/ast"
+	"go/constant"
 	"go/scanner"
 	"go/token"
 	"go/types"
@@ -29,7 +30,10 @@ func (ifElseToSwitchRule) edits(s source) []edit {
 		if !conditions.canSwitch(s, stmt) {
 			return true
 		}
-		edits = append(edits, edit{start: stmt.Pos(), end: stmt.End(), text: rewriteIfElse(s, stmt)})
+		edits = append(
+			edits,
+			edit{start: stmt.Pos(), end: stmt.End(), text: rewriteIfElse(s, stmt, conditions.tag(s, stmt))},
+		)
 		measureFrom = s.lineEnd(s.line(stmt.End())) + 1
 		return false
 	})
@@ -62,18 +66,30 @@ func hasOuterBreak(stmt *ast.IfStmt) bool {
 	return found
 }
 
-func rewriteIfElse(s source, stmt *ast.IfStmt) string {
+func rewriteIfElse(s source, stmt *ast.IfStmt, tag switchTag) string {
 	indent := s.indentation(stmt.Pos())
 	newline := s.newline()
 	lineBreak := newline + indent
 	var out strings.Builder
 	out.WriteString("switch")
-	out.Write(s.between(stmt.If+2, stmt.Cond.Pos()))
+	header := s.between(stmt.If+2, stmt.Cond.Pos())
+	out.Write(header)
+	if tag.value != nil {
+		if len(header) == 0 {
+			out.WriteByte(' ')
+		}
+		out.Write(s.between(tag.value.Pos(), tag.value.End()))
+		out.WriteByte(' ')
+	}
 	out.WriteByte('{')
 	for {
 		out.WriteString(lineBreak)
 		out.WriteString("case ")
-		out.Write(s.between(stmt.Cond.Pos(), switchConditionEnd(s, stmt)))
+		condition := stmt.Cond
+		if value := tag.cases[stmt]; value != nil {
+			condition = value
+		}
+		out.Write(s.between(condition.Pos(), switchExpressionEnd(s, condition, stmt.Body.Lbrace)))
 		out.WriteByte(':')
 		writeSwitchComments(&out, s, switchConditionEnd(s, stmt), stmt.Body.Lbrace, indent)
 		writeSwitchBlock(&out, s, stmt.Body, indent+"\t")
@@ -108,16 +124,22 @@ type switchConditionTypes struct {
 	info types.Info
 }
 
+func (c *switchConditionTypes) resolve(s source) {
+	if c.info.Types != nil {
+		return
+	}
+	files := token.NewFileSet()
+	files.AddExistingFiles(s.file)
+	c.info.Types = make(map[ast.Expr]types.TypeAndValue)
+	c.info.Uses = make(map[*ast.Ident]types.Object)
+	config := types.Config{Error: func(error) {}}
+	_, _ = config.Check(s.tree.Name.Name, files, []*ast.File{s.tree}, &c.info)
+}
+
 func (c *switchConditionTypes) canSwitch(s source, stmt *ast.IfStmt) bool {
 	for {
 		if !isUntypedBoolean(stmt.Cond) {
-			if c.info.Types == nil {
-				files := token.NewFileSet()
-				files.AddExistingFiles(s.file)
-				c.info.Types = make(map[ast.Expr]types.TypeAndValue)
-				config := types.Config{Error: func(error) {}}
-				_, _ = config.Check(s.tree.Name.Name, files, []*ast.File{s.tree}, &c.info)
-			}
+			c.resolve(s)
 			typ := c.info.TypeOf(stmt.Cond)
 			// A defined boolean cannot be used directly as a case in an expressionless switch.
 			if !types.Identical(typ, types.Typ[types.Bool]) && !types.Identical(typ, types.Typ[types.UntypedBool]) {
@@ -130,6 +152,82 @@ func (c *switchConditionTypes) canSwitch(s source, stmt *ast.IfStmt) bool {
 		}
 		stmt = next
 	}
+}
+
+type switchTag struct {
+	value *ast.Ident
+	cases map[*ast.IfStmt]ast.Expr
+}
+
+func (c *switchConditionTypes) tag(s source, stmt *ast.IfStmt) switchTag {
+	var tag switchTag
+	var variable types.Object
+	seen := make(map[string][]types.Type)
+	for {
+		equal, ok := ast.Unparen(stmt.Cond).(*ast.BinaryExpr)
+		if !ok || equal.Op != token.EQL || len(s.commentsBetween(stmt.Cond.Pos(), stmt.Body.Lbrace)) > 0 {
+			return switchTag{}
+		}
+		c.resolve(s)
+		name, value := c.equalityValue(equal.X, equal.Y)
+		if name == nil {
+			name, value = c.equalityValue(equal.Y, equal.X)
+		}
+		if name == nil {
+			return switchTag{}
+		}
+		obj := c.info.Uses[name]
+		if tag.value == nil {
+			tag.value = name
+			tag.cases = make(map[*ast.IfStmt]ast.Expr)
+			variable = obj
+		} else if obj != variable {
+			return switchTag{}
+		}
+		caseValue := c.info.Types[value]
+		key := caseValue.Value
+		if number := constant.ToComplex(key); number.Kind() != constant.Unknown {
+			key = number
+		}
+		// Equal constants can be legal in an if chain but duplicate cases can make a switch invalid.
+		caseKey := key.ExactString()
+		caseType := variable.Type()
+		if _, ok := variable.Type().Underlying().(*types.Interface); ok {
+			caseType = types.Default(caseValue.Type)
+		}
+		for _, seenType := range seen[caseKey] {
+			if types.Identical(caseType, seenType) {
+				return switchTag{}
+			}
+		}
+		seen[caseKey] = append(seen[caseKey], caseType)
+		tag.cases[stmt] = value
+		next, ok := stmt.Else.(*ast.IfStmt)
+		if !ok || next.Init != nil {
+			return tag
+		}
+		stmt = next
+	}
+}
+
+func (c *switchConditionTypes) equalityValue(variable, value ast.Expr) (*ast.Ident, ast.Expr) {
+	name, ok := ast.Unparen(variable).(*ast.Ident)
+	if !ok {
+		return nil, nil
+	}
+	obj, ok := c.info.Uses[name].(*types.Var)
+	if !ok || obj.Type().Underlying() == types.Typ[types.Invalid] ||
+		!types.Comparable(obj.Type()) || c.info.Types[value].Value == nil {
+		return nil, nil
+	}
+	for node := range ast.Preorder(value) {
+		if _, ok := node.(*ast.CallExpr); ok {
+			// A builtin inferred from this file can be a function with side effects in another file.
+			return nil, nil
+		}
+	}
+	// Constant cases cannot change the variable between comparisons. Calls and other reads stay expressionless.
+	return name, value
 }
 
 func isUntypedBoolean(expr ast.Expr) bool {
@@ -152,17 +250,28 @@ func isUntypedBoolean(expr ast.Expr) bool {
 }
 
 func switchConditionEnd(s source, stmt *ast.IfStmt) token.Pos {
-	var scan scanner.Scanner
-	file := token.NewFileSet().AddFile("", -1, len(s.between(stmt.Cond.Pos(), stmt.Body.Lbrace)))
-	scan.Init(file, s.between(stmt.Cond.Pos(), stmt.Body.Lbrace), nil, scanner.ScanComments)
-	end := stmt.Cond.Pos()
-	for _, tok, _ := scan.Scan(); tok != token.EOF; _, tok, _ = scan.Scan() {
-		if tok != token.COMMENT && tok != token.SEMICOLON {
-			// AST token ends omit carriage returns inside raw strings and comments.
-			end = stmt.Cond.Pos() + token.Pos(file.Offset(scan.End()))
+	return switchExpressionEnd(s, stmt.Cond, stmt.Body.Lbrace)
+}
+
+func switchExpressionEnd(s source, expr ast.Expr, limit token.Pos) token.Pos {
+	switch expr := expr.(type) {
+	case *ast.BinaryExpr:
+		return switchExpressionEnd(s, expr.Y, limit)
+	case *ast.UnaryExpr:
+		return switchExpressionEnd(s, expr.X, limit)
+	case *ast.BasicLit:
+		if expr.Kind != token.STRING || !strings.HasPrefix(expr.Value, "`") {
+			return expr.End()
 		}
+	default:
+		return expr.End()
 	}
-	return end
+	var scan scanner.Scanner
+	file := token.NewFileSet().AddFile("", -1, len(s.between(expr.Pos(), limit)))
+	scan.Init(file, s.between(expr.Pos(), limit), nil, 0)
+	scan.Scan()
+	// AST token ends omit carriage returns inside raw strings.
+	return expr.Pos() + token.Pos(file.Offset(scan.End()))
 }
 
 func writeSwitchBlock(out *strings.Builder, s source, block *ast.BlockStmt, indent string) {

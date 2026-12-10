@@ -2,6 +2,601 @@
 
 <!-- markdownlint-configure-file { "MD013": { "code_blocks": false } } -->
 
+## parenthesized equality without a space after if
+
+### Input
+
+```go
+func f(n int) int {
+	if(n == 1) {
+		return 1
+	} else if n == 3 {
+		return 3
+	} else {
+		return 0
+	}
+}
+```
+
+### Want
+
+```go
+func f(n int) int {
+	switch n {
+	case 1:
+		return 1
+	case 3:
+		return 3
+	default:
+		return 0
+	}
+}
+```
+
+## constant-valued calls stay expressionless
+
+### Input
+
+```go
+func f(n int) int {
+	if n == len("x") {
+		return 1
+	} else if n == 2 {
+		return 2
+	} else {
+		return 0
+	}
+}
+```
+
+### Want
+
+```go
+func f(n int) int {
+	switch {
+	case n == len("x"):
+		return 1
+	case n == 2:
+		return 2
+	default:
+		return 0
+	}
+}
+```
+
+## interface cases preserve distinct constant types
+
+### Input
+
+```go
+const small int = 1
+const wide int64 = 1
+
+func f(n any) int {
+	if n == small {
+		return 1
+	} else if n == wide {
+		return 2
+	} else {
+		return 0
+	}
+}
+```
+
+### Want
+
+```go
+const small int = 1
+const wide int64 = 1
+
+func f(n any) int {
+	switch n {
+	case small:
+		return 1
+	case wide:
+		return 2
+	default:
+		return 0
+	}
+}
+```
+
+## aliases do not distinguish duplicate interface cases
+
+### Input
+
+```go
+type Number = int
+
+const first Number = 1
+const second int = 1
+
+func f(n any) int {
+	if n == first {
+		return 1
+	} else if n == second {
+		return 2
+	} else {
+		return 0
+	}
+}
+```
+
+### Want
+
+```go
+type Number = int
+
+const first Number = 1
+const second int = 1
+
+func f(n any) int {
+	switch {
+	case n == first:
+		return 1
+	case n == second:
+		return 2
+	default:
+		return 0
+	}
+}
+```
+
+## builtin aliases do not distinguish duplicate interface cases
+
+### Input
+
+```go
+const small byte = 1
+const native uint8 = 1
+const letter rune = 'A'
+const code int32 = 65
+
+func f(n any) int {
+	if n == small {
+		return 1
+	} else if n == native {
+		return 2
+	} else {
+		return 0
+	}
+}
+
+func g(n any) int {
+	if n == letter {
+		return 1
+	} else if n == code {
+		return 2
+	} else {
+		return 0
+	}
+}
+```
+
+### Want
+
+```go
+const small byte = 1
+const native uint8 = 1
+const letter rune = 'A'
+const code int32 = 65
+
+func f(n any) int {
+	switch {
+	case n == small:
+		return 1
+	case n == native:
+		return 2
+	default:
+		return 0
+	}
+}
+
+func g(n any) int {
+	switch {
+	case n == letter:
+		return 1
+	case n == code:
+		return 2
+	default:
+		return 0
+	}
+}
+```
+
+## equality checks become a value switch
+
+### Input
+
+```go
+func f(n int) {
+	if n == 1 {
+		negative()
+	} else if n == 0 {
+		zero()
+	} else if n == 3 {
+		large()
+	}
+}
+```
+
+### Want
+
+```go
+func f(n int) {
+	switch n {
+	case 1:
+		negative()
+	case 0:
+		zero()
+	case 3:
+		large()
+	}
+}
+```
+
+## value switch keeps an initializer and handles reversed equality
+
+### Input
+
+```go
+func f(value int) int {
+	if n := value + 1; (n) == 1 {
+		return 1
+	} else if 0 == n {
+		return 0
+	} else {
+		return -1
+	}
+}
+```
+
+### Want
+
+```go
+func f(value int) int {
+	switch n := value + 1; n {
+	case 1:
+		return 1
+	case 0:
+		return 0
+	default:
+		return -1
+	}
+}
+```
+
+## value switch preserves named string constants
+
+### Input
+
+```go
+const first, last = "first", "last"
+
+func f(name string) int {
+	if name == first {
+		return 1
+	} else if name == last {
+		return 2
+	} else {
+		return 3
+	}
+}
+```
+
+### Want
+
+```go
+const first, last = "first", "last"
+
+func f(name string) int {
+	switch name {
+	case first:
+		return 1
+	case last:
+		return 2
+	default:
+		return 3
+	}
+}
+```
+
+## calls used as comparison values stay expressionless
+
+### Input
+
+```go
+func next() int { return 1 }
+
+func f(n int) int {
+	if n == next() {
+		return 1
+	} else if n == 2 {
+		return 2
+	} else {
+		return 3
+	}
+}
+```
+
+### Want
+
+```go
+func next() int { return 1 }
+
+func f(n int) int {
+	switch {
+	case n == next():
+		return 1
+	case n == 2:
+		return 2
+	default:
+		return 3
+	}
+}
+```
+
+## repeated calls are not evaluated once as a switch value
+
+### Input
+
+```go
+func next() int { return 1 }
+
+func f() int {
+	if next() == 1 {
+		return 1
+	} else if next() == 2 {
+		return 2
+	} else {
+		return 3
+	}
+}
+```
+
+### Want
+
+```go
+func next() int { return 1 }
+
+func f() int {
+	switch {
+	case next() == 1:
+		return 1
+	case next() == 2:
+		return 2
+	default:
+		return 3
+	}
+}
+```
+
+## duplicate numeric values stay expressionless
+
+### Input
+
+```go
+func f(n int) int {
+	if n == 1 {
+		return 1
+	} else if n == 1.0 {
+		return 2
+	} else {
+		return 3
+	}
+}
+```
+
+### Want
+
+```go
+func f(n int) int {
+	switch {
+	case n == 1:
+		return 1
+	case n == 1.0:
+		return 2
+	default:
+		return 3
+	}
+}
+```
+
+## constants that round to the same float stay expressionless
+
+### Input
+
+```go
+func f(n float64) int {
+	if n == 0.1 {
+		return 1
+	} else if n == 0.10000000000000001 {
+		return 2
+	} else {
+		return 3
+	}
+}
+```
+
+### Want
+
+```go
+func f(n float64) int {
+	switch {
+	case n == 0.1:
+		return 1
+	case n == 0.10000000000000001:
+		return 2
+	default:
+		return 3
+	}
+}
+```
+
+## different variables stay expressionless
+
+### Input
+
+```go
+func f(a, b int) int {
+	if a == 1 {
+		return 1
+	} else if b == 2 {
+		return 2
+	} else {
+		return 3
+	}
+}
+```
+
+### Want
+
+```go
+func f(a, b int) int {
+	switch {
+	case a == 1:
+		return 1
+	case b == 2:
+		return 2
+	default:
+		return 3
+	}
+}
+```
+
+## comments in equality conditions stay expressionless
+
+### Input
+
+```go
+func f(n int) int {
+	if n /* checked value */ == 1 {
+		return 1
+	} else if n == 2 {
+		return 2
+	} else {
+		return 3
+	}
+}
+```
+
+### Want
+
+```go
+func f(n int) int {
+	switch {
+	case n /* checked value */ == 1:
+		return 1
+	case n == 2:
+		return 2
+	default:
+		return 3
+	}
+}
+```
+
+## a constant common operand stays expressionless
+
+### Input
+
+```go
+func f() int {
+	const n = 1
+	if n == 1.5 {
+		return 1
+	} else if n == 1 {
+		return 2
+	} else {
+		return 3
+	}
+}
+```
+
+### Want
+
+```go
+func f() int {
+	const n = 1
+	switch {
+	case n == 1.5:
+		return 1
+	case n == 1:
+		return 2
+	default:
+		return 3
+	}
+}
+```
+
+## unresolved variable types stay expressionless
+
+### Input
+
+```go
+import external "example.com/number"
+
+func f(n external.Number) int {
+	if n == 1 {
+		return 1
+	} else if n == 2 {
+		return 2
+	} else {
+		return 3
+	}
+}
+```
+
+### Want
+
+```go
+import external "example.com/number"
+
+func f(n external.Number) int {
+	switch {
+	case n == 1:
+		return 1
+	case n == 2:
+		return 2
+	default:
+		return 3
+	}
+}
+```
+
+## else-if initializers keep separate value switches
+
+### Input
+
+```go
+func f(value int) int {
+	if n := value; n == 1 {
+		return 1
+	} else if n := n + 1; n == 3 {
+		return 2
+	} else {
+		return 3
+	}
+}
+```
+
+### Want
+
+```go
+func f(value int) int {
+	switch n := value; n {
+	case 1:
+		return 1
+	default:
+		switch n := n + 1; n {
+		case 3:
+			return 2
+		default:
+			return 3
+		}
+	}
+}
+```
+
 ## if and else
 
 ### Input
