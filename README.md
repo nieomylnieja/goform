@@ -4,14 +4,14 @@ goform is a collection of my personal and opinionated linter and formatter rules
 
 ## Rules
 
-| Rule                            | Column limit | Layout                             |
-|---------------------------------|--------------|------------------------------------|
-| Wrap calls and signatures       | 120          | One argument or parameter per line |
-| Split multiline struct literals | None         | One field per line                 |
+| Rule                            | Type   | Behavior                                                                                                                                       |
+|---------------------------------|--------|------------------------------------------------------------------------------------------------------------------------------------------------|
+| Wrap calls and signatures       | format | Uses a 120-column limit and puts each wrapped argument, parameter, or result on its own line.                                                  |
+| Split multiline struct literals | format | Puts each field of a multiline struct literal on its own line and preserves single-line literals at any width.                                 |
+| `structassert`                  | lint   | Flags three or more consecutive Testify `assert` or `require` calls on fields of the same struct. Suggests one assertion for the whole struct. |
 
-The struct rule preserves literals whose braces share a line at any width. It
-uses type information from the input file. If it cannot resolve a type, it splits
-a multiline literal when every element has an identifier key.
+The struct rule uses type information from the input file. If it cannot resolve
+a type, it splits a multiline literal when every element has an identifier key.
 
 ## Install
 
@@ -39,4 +39,11 @@ Use `-w` to save the formatted source to the source files.
 ```sh
 goform fmt -w example.go
 goform fmt -w .
+```
+
+Run `goform lint` from a Go module to check the current package, including its tests.
+Pass Go package patterns to check other packages.
+
+```sh
+goform lint ./...
 ```
