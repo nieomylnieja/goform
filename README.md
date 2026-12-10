@@ -10,6 +10,31 @@ go install github.com/nieomylnieja/goform/cmd/goform@latest
 
 ## Usage
 
+```sh
+goform fmt example.go
+goform fmt -w .
+goform lint ./...
+```
+
+## Rules
+
+| Rule                            | Type   | Behavior                                                                                                                                      |
+|---------------------------------|--------|-----------------------------------------------------------------------------------------------------------------------------------------------|
+| `wrapFunctions`                 | format | Uses a 120-column limit and puts each wrapped argument, parameter, or result on its own line.                                                 |
+| `splitStructLiterals`           | format | Puts each field of a multiline struct literal on its own line and preserves single-line literals at any width.                                |
+| `splitBooleanExpressions`       | format | Puts each operand of a multiline logical expression on its own line.                                                                          |
+| `ifElseToSwitch`                | format | Uses value switches for constant comparisons. Moves safe multiple initializers before a single switch.                                        |
+| `assertCheck`                   | lint   | Flags three or more consecutive Testify assertions on fields of one struct or entries of one map. Suggests one assertion for the whole value. |
+| `fixtureData`                   | lint   | Flags inline constant strings in test files at 10 lines or 1024 bytes. Suggests reading or embedding a file from `testdata`.                  |
+| `namedReturns`                  | lint   | Requires a name for each result in signatures with three or more results. Blank identifiers (`_`) do not count as names.                      |
+| `receiverNames`                 | lint   | Requires one- or two-letter lowercase receiver names derived from the type's CamelCase words.                                                 |
+| `structReturn`                  | lint   | Flags functions that return structs with three or more fields by value. Exempts methods that return their receiver's struct type.             |
+| `valueReceiver`                 | lint   | Prefers value receivers for small structs whose methods only read their fields.                                                               |
+
+## Command details
+
+### Formatting
+
 This project assumes your formatting workflow uses `gofmt`, `gofumpt`, `golines`,
 and `goimports`. Run those tools before `goform fmt`.
 
@@ -30,12 +55,16 @@ goform fmt -w example.go
 goform fmt -w .
 ```
 
+### Linting
+
 Run `goform lint` from a Go module to check the current package, including its tests.
 Pass Go package patterns to check other packages.
 
 ```sh
 goform lint ./...
 ```
+
+### Changes since a Git ref
 
 Use `-since <ref>` to restrict either command to lines changed since the common
 ancestor of `HEAD` and a Git ref:
@@ -61,18 +90,3 @@ The linter still loads and analyzes complete packages, including their tests.
 It reports only findings whose starting line changed. Package-loading and
 analysis errors remain visible. Without a package pattern, `lint -since <ref>`
 checks the current package.
-
-## Rules
-
-| Rule                            | Type   | Behavior                                                                                                                                      |
-|---------------------------------|--------|-----------------------------------------------------------------------------------------------------------------------------------------------|
-| `wrapFunctions`                 | format | Uses a 120-column limit and puts each wrapped argument, parameter, or result on its own line.                                                 |
-| `splitStructLiterals`           | format | Puts each field of a multiline struct literal on its own line and preserves single-line literals at any width.                                |
-| `splitBooleanExpressions`       | format | Puts each operand of a multiline logical expression on its own line.                                                                          |
-| `ifElseToSwitch`                | format | Uses value switches for constant comparisons. Moves safe multiple initializers before a single switch.                                        |
-| `assertCheck`                   | lint   | Flags three or more consecutive Testify assertions on fields of one struct or entries of one map. Suggests one assertion for the whole value. |
-| `fixtureData`                   | lint   | Flags inline constant strings in test files at 10 lines or 1024 bytes. Suggests reading or embedding a file from `testdata`.                  |
-| `namedReturns`                  | lint   | Requires a name for each result in signatures with three or more results. Blank identifiers (`_`) do not count as names.                      |
-| `receiverNames`                 | lint   | Requires one- or two-letter lowercase receiver names derived from the type's CamelCase words.                                                 |
-| `structReturn`                  | lint   | Flags functions that return structs with three or more fields by value. Exempts methods that return their receiver's struct type.             |
-| `valueReceiver`                 | lint   | Prefers value receivers for small structs whose methods only read their fields.                                                               |
