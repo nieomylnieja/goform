@@ -9,8 +9,8 @@ import (
 	"golang.org/x/tools/go/analysis"
 )
 
-var receiverNamesAnalyzer = &analysis.Analyzer{
-	Name: "receivernames",
+var receiverNames = &analysis.Analyzer{
+	Name: "receiverNames",
 	Doc:  "require short receiver names derived from the receiver type",
 	Run:  runReceiverNames,
 }

@@ -27,10 +27,10 @@ func Format(src []byte) ([]byte, error) {
 func formatLines(src []byte, ranges []gitdiff.Range) ([]byte, error) {
 	selected := selectLines(src, ranges)
 	rules := []formattingRule{
-		ifElseToSwitchRule{},
-		splitStructLiteralsRule{},
-		wrapFunctionsRule{},
-		splitBooleanExpressionsRule{},
+		ifElseToSwitch{},
+		splitStructLiterals{},
+		wrapFunctions{},
+		splitBooleanExpressions{},
 	}
 	for {
 		files := token.NewFileSet()

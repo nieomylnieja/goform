@@ -1,4 +1,4 @@
-# Split struct literals
+# splitStructLiterals
 
 <!-- markdownlint-configure-file { "MD013": { "code_blocks": false } } -->
 <!-- cspell:ignore billingdb -->

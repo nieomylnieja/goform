@@ -6,9 +6,9 @@ import (
 	"go/token"
 )
 
-type splitBooleanExpressionsRule struct{}
+type splitBooleanExpressions struct{}
 
-func (splitBooleanExpressionsRule) edits(s source) []edit {
+func (splitBooleanExpressions) edits(s source) []edit {
 	var edits []edit
 	var measureFrom token.Pos
 	ast.PreorderStack(s.tree, nil, func(node ast.Node, stack []ast.Node) bool {

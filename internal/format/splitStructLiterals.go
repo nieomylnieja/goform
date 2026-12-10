@@ -8,9 +8,9 @@ import (
 	"go/types"
 )
 
-type splitStructLiteralsRule struct{}
+type splitStructLiterals struct{}
 
-func (splitStructLiteralsRule) edits(s source) []edit {
+func (splitStructLiterals) edits(s source) []edit {
 	var resolved literalTypes
 	var edits []edit
 	var measureFrom token.Pos

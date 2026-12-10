@@ -29,12 +29,12 @@ func RunCommand(args []string) {
 		},
 	)
 	multichecker.Main(
-		filterDiagnostics(assertCheckAnalyzer, &changed),
-		filterDiagnostics(fixtureDataAnalyzer, &changed),
-		filterDiagnostics(namedReturnsAnalyzer, &changed),
-		filterDiagnostics(receiverNamesAnalyzer, &changed),
-		filterDiagnostics(structReturnAnalyzer, &changed),
-		filterDiagnostics(valueReceiverAnalyzer, &changed),
+		filterDiagnostics(assertCheck, &changed),
+		filterDiagnostics(fixtureData, &changed),
+		filterDiagnostics(namedReturns, &changed),
+		filterDiagnostics(receiverNames, &changed),
+		filterDiagnostics(structReturn, &changed),
+		filterDiagnostics(valueReceiver, &changed),
 	)
 }
 

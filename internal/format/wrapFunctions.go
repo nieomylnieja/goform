@@ -11,9 +11,9 @@ import (
 
 const lineLimit = 120
 
-type wrapFunctionsRule struct{}
+type wrapFunctions struct{}
 
-func (r wrapFunctionsRule) edits(s source) []edit {
+func (r wrapFunctions) edits(s source) []edit {
 	var inlineCallStarts []token.Pos
 	for node := range ast.Preorder(s.tree) {
 		// A later call can shorten its opening line only when an argument starts on that line.
@@ -59,7 +59,7 @@ func (r wrapFunctionsRule) edits(s source) []edit {
 	return edits
 }
 
-func (wrapFunctionsRule) callLineEnd(s source, callEnd token.Pos, callStarts []token.Pos) token.Pos {
+func (wrapFunctions) callLineEnd(s source, callEnd token.Pos, callStarts []token.Pos) token.Pos {
 	end := s.lineEnd(s.line(callEnd))
 	if next, _ := slices.BinarySearch(callStarts, callEnd); next < len(callStarts) {
 		end = min(end, callStarts[next])
@@ -73,7 +73,7 @@ func (wrapFunctionsRule) callLineEnd(s source, callEnd token.Pos, callStarts []t
 	return callEnd + token.Pos(len(bytes.TrimRight(s.between(callEnd, end), " \t\r\n")))
 }
 
-func (r wrapFunctionsRule) wrapSignature(s source, sig *ast.FuncType, body *ast.BlockStmt) []edit {
+func (r wrapFunctions) wrapSignature(s source, sig *ast.FuncType, body *ast.BlockStmt) []edit {
 	end := sig.End()
 	if body != nil && s.line(body.Lbrace) == s.line(end) {
 		end = body.Lbrace + 1
@@ -95,7 +95,7 @@ func (r wrapFunctionsRule) wrapSignature(s source, sig *ast.FuncType, body *ast.
 	return nil
 }
 
-func (r wrapFunctionsRule) compactResults(
+func (r wrapFunctions) compactResults(
 	s source,
 	fields *ast.FieldList,
 	list delimitedList,
@@ -117,7 +117,7 @@ func (r wrapFunctionsRule) compactResults(
 	return edit{start: list.open + 1, end: list.close, text: text}, width
 }
 
-func (wrapFunctionsRule) callArguments(call *ast.CallExpr) delimitedList {
+func (wrapFunctions) callArguments(call *ast.CallExpr) delimitedList {
 	list := delimitedList{open: call.Lparen, close: call.Rparen, items: make([]listItem, len(call.Args))}
 	for i, arg := range call.Args {
 		list.items[i] = listItem{start: arg.Pos(), end: arg.End()}
@@ -128,7 +128,7 @@ func (wrapFunctionsRule) callArguments(call *ast.CallExpr) delimitedList {
 	return list
 }
 
-func (wrapFunctionsRule) signatureFields(fields *ast.FieldList) delimitedList {
+func (wrapFunctions) signatureFields(fields *ast.FieldList) delimitedList {
 	if fields == nil || !fields.Opening.IsValid() {
 		return delimitedList{}
 	}
@@ -148,7 +148,7 @@ func (wrapFunctionsRule) signatureFields(fields *ast.FieldList) delimitedList {
 	return list
 }
 
-func (wrapFunctionsRule) hasLineBreaks(s source, list delimitedList) bool {
+func (wrapFunctions) hasLineBreaks(s source, list delimitedList) bool {
 	if len(list.items) == 0 {
 		return false
 	}
@@ -162,7 +162,7 @@ func (wrapFunctionsRule) hasLineBreaks(s source, list delimitedList) bool {
 	return s.line(previous) != s.line(list.close)
 }
 
-func (r wrapFunctionsRule) needsWrap(s source, list delimitedList, end token.Pos) bool {
+func (r wrapFunctions) needsWrap(s source, list delimitedList, end token.Pos) bool {
 	if r.hasLineBreaks(s, list) {
 		return true
 	}
@@ -175,7 +175,7 @@ func (r wrapFunctionsRule) needsWrap(s source, list delimitedList, end token.Pos
 	return false
 }
 
-func (wrapFunctionsRule) columns(line []byte) int {
+func (wrapFunctions) columns(line []byte) int {
 	line = bytes.TrimSuffix(line, []byte{'\r'})
 	return utf8.RuneCount(line) + 7*bytes.Count(line, []byte{'\t'})
 }

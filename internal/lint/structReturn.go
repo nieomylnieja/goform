@@ -8,8 +8,8 @@ import (
 	"golang.org/x/tools/go/analysis"
 )
 
-var structReturnAnalyzer = &analysis.Analyzer{
-	Name: "structreturn",
+var structReturn = &analysis.Analyzer{
+	Name: "structReturn",
 	Doc:  "check for functions returning structs with three or more fields by value",
 	Run:  runStructReturn,
 }
