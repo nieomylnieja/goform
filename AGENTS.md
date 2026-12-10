@@ -23,7 +23,7 @@ Update its rule table when adding a rule or changing its contract.
   Register it with `multichecker.Main` in
   [command.go](internal/lint/command.go).
 - Use `pass.TypesInfo` to identify symbols and types rather than matching
-  identifier spelling. Report findings through `pass.Report` or `pass.Reportf`.
+  identifier spelling. Report findings through `pass.Report`.
   Use [assertcheck.go](internal/lint/assertcheck.go) as the existing example.
 
 ## Tests
