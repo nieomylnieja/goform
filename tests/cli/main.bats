@@ -275,16 +275,23 @@ $(<"${TESTDATA}/fmt-help.txt")" ]
 }
 
 @test "fmt -since selects changed lines from the merge base and preserves unchanged lines" {
+    # Give main and feature a shared ancestor.
     cp -- "${TESTDATA}/since-base.go.txt" example.go
     prepare_git_repository
     git branch feature
+
+    # Advance main so comparing against its tip would produce a different diff.
     cp -- "${TESTDATA}/since-formatted.go.txt" example.go
     git add example.go
     git commit -qm 'advance target'
+
+    # Change feature independently of main.
     git checkout -q feature
     cp -- "${TESTDATA}/since-source.go.txt" example.go
     git add example.go
     git commit -qm 'change branch'
+
+    # Broad Git context must not select unchanged lines.
     git config diff.interHunkContext 100
 
     GIT_DIFF_OPTS=-U100 run_cli fmt -since main example.go
@@ -310,6 +317,7 @@ $(<"${TESTDATA}/fmt-help.txt")" ]
 }
 
 @test "fmt -since handles renamed, staged, unstaged, and untracked files from a subdirectory" {
+    # Include invalid baseline source that must remain untouched.
     mkdir sources
     cp -- "${TESTDATA}/since-base.go.txt" sources/old.go
     cp -- "${TESTDATA}/source.go.txt" sources/pure.go
@@ -317,18 +325,27 @@ $(<"${TESTDATA}/fmt-help.txt")" ]
     printf 'package example\n\nvar deleted = 1\n' >sources/deleted.go
     printf 'not Go source\n' >sources/untouched.go
     prepare_git_repository
+
+    # Stage an edited rename with whitespace and quotes in its path.
     local renamed=$'renamed "file"\t\n.go'
     git mv sources/old.go "sources/${renamed}"
     cp -- "${TESTDATA}/since-source.go.txt" "sources/${renamed}"
     git add -- "sources/${renamed}"
+
+    # Leave another edit unstaged, a rename unchanged, and a tracked file deleted.
     cp -- "${TESTDATA}/since-source.go.txt" sources/unstaged.go
     git mv sources/pure.go 'sources/pure rename.go'
     git rm -q sources/deleted.go
+
+    # New staged and untracked files count as entirely changed.
     cp -- "${TESTDATA}/source.go.txt" sources/staged.go
     git add sources/staged.go
     cp -- "${TESTDATA}/source.go.txt" 'sources/untracked file.go'
+
+    # Ignored Go files must remain untouched.
     printf 'ignored.go\n' >.gitignore
     printf 'not Go source\n' >sources/ignored.go
+
     cd sources
 
     run_cli fmt -since HEAD -w .
@@ -350,6 +367,8 @@ $(<"${TESTDATA}/fmt-help.txt")" ]
     cp -- "${TESTDATA}/source.go.txt" example.go
     printf '// deleted comment\n' >>example.go
     prepare_git_repository
+
+    # Remove only the comment. No surviving source line should be selected.
     cp -- "${TESTDATA}/source.go.txt" example.go
 
     run_cli fmt -since HEAD .
@@ -363,6 +382,8 @@ $(<"${TESTDATA}/fmt-help.txt")" ]
 @test "fmt -since preserves the boundary before an unchanged closing line" {
     printf 'package example\nfunc old() (\nstring,\nfloat64,\n) { panic(0) }\n' >example.go
     prepare_git_repository
+
+    # Change the signature while leaving the closing parenthesis line untouched.
     printf 'package example\nfunc changed() (\nbool,\nint,\n) { panic(0) }\n' >example.go
     cp -- example.go expected.txt
 
@@ -375,15 +396,20 @@ $(<"${TESTDATA}/fmt-help.txt")" ]
 }
 
 @test "fmt -since handles binary attributes and a symlinked checkout without reading unrelated files" {
+    # Mark Go files as binary to exercise forced text diffs.
     mkdir repository
     cd repository
     printf 'package example\n' >example.go
     printf '*.go -diff\n' >.gitattributes
     prepare_git_repository
     cp -- "${TESTDATA}/source.go.txt" example.go
+
+    # An unreadable file outside the requested path must not block formatting.
     mkdir unrelated
     printf 'package unrelated\n' >unrelated/unreadable.go
     chmod 000 unrelated/unreadable.go
+
+    # Resolve directory symlinks, but keep source file symlinks distinct from their targets.
     ln -s example.go alias.go
     ln -s "${PWD}" ../checkout
     cd ../checkout
@@ -436,6 +462,8 @@ $(<"${TESTDATA}/fmt-help.txt")" ]
         # Git supplies the repository path and driver-specific usage follows.
         [[ "${stderr}" == *'not a git repository'* ]]
     done
+
+    # Git now has a repository, but the requested ref still does not exist.
     prepare_git_repository
     for command in fmt lint; do
         run_cli "${command}" -since missing-ref .
@@ -447,9 +475,12 @@ $(<"${TESTDATA}/fmt-help.txt")" ]
 }
 
 @test "lint -since suppresses old findings and reports changed lines including tests" {
+    # Put an existing finding in the baseline.
     printf 'module cli.example/test\n' >go.mod
     printf 'package example\n\nfunc old() (int, int, int) { return 0, 0, 0 }\n' >example.go
     prepare_git_repository
+
+    # Changing its source line makes the existing finding reportable.
     printf 'package example\n\nfunc old() (int, int, int) { return 1, 0, 0 }\n' >example.go
 
     run_cli lint -since HEAD
@@ -458,6 +489,7 @@ $(<"${TESTDATA}/fmt-help.txt")" ]
     [ "${output}" = "" ]
     [[ "${stderr}" == "${BATS_TEST_TMPDIR}/example.go:3:"* ]]
 
+    # Commit the change so the finding is excluded from the next comparison.
     git add example.go
     git commit -qm 'change old result'
 
@@ -467,6 +499,7 @@ $(<"${TESTDATA}/fmt-help.txt")" ]
     [ "${output}" = $'{}\n' ]
     [ "${stderr}" = "" ]
 
+    # Add a new finding beside the unchanged one.
     printf '\nfunc changed() (int, int, int) { return 0, 0, 0 }\n' >>example.go
 
     run_cli lint -since HEAD
@@ -475,6 +508,8 @@ $(<"${TESTDATA}/fmt-help.txt")" ]
     [ "${output}" = "" ]
     [[ "${stderr}" == "${BATS_TEST_TMPDIR}/example.go:5:"* ]]
     [[ "${stderr}" != *$'\n'* ]]
+
+    # Make both ordinary functions baseline code before adding a test-only finding.
     git add example.go
     git commit -qm 'add changed signature'
 
@@ -516,9 +551,13 @@ $(<"${TESTDATA}/fmt-help.txt")" ]
     if [ "$(go env CGO_ENABLED)" != 1 ]; then
         skip 'cgo is disabled'
     fi
+
+    # Give two functions the same logical location to test physical-line selection.
     printf 'module cli.example/test\n' >go.mod
     printf 'package example\n\nimport "C"\n\n//line virtual.go:500:1\nfunc oldname() (int, int, error) { panic(0) }\n//line virtual.go:500:1\nfunc before() (int, int, error) { panic(0) }\n' >example.go
     prepare_git_repository
+
+    # Change only the second function's physical source line.
     sed 's/func before/func changed/' example.go >changed.txt
     cp -- changed.txt example.go
 
@@ -531,6 +570,8 @@ $(<"${TESTDATA}/fmt-help.txt")" ]
 
     git add example.go
     git commit -qm 'change cgo signature'
+
+    # An inline import lets cgo shift columns on the function's physical line.
     printf 'package example\nimport "C"; func inline() (int, int, error) { panic(0) }\n' >example.go
 
     run_cli lint -since HEAD .
@@ -540,6 +581,7 @@ $(<"${TESTDATA}/fmt-help.txt")" ]
     [[ "${stderr}" == "${BATS_TEST_TMPDIR}/example.go:2:"* ]]
     [[ "${stderr}" != *$'\n'* ]]
 
+    # Combine the cgo rewrite with an authored inline line directive.
     printf 'package example\nimport /*line other.go:30:1*/ "C"; func inline() (int, int, error) { panic(0) }\n' >example.go
 
     run_cli lint -since HEAD .
