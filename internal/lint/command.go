@@ -16,5 +16,11 @@ func RunCommand(args []string) {
 	// The Go analysis driver reads process arguments and flags directly.
 	os.Args = append([]string{"goform lint"}, args...)
 	flag.CommandLine = flag.NewFlagSet(os.Args[0], flag.ExitOnError)
-	multichecker.Main(assertCheckAnalyzer, namedReturnsAnalyzer, valueReceiverAnalyzer)
+	multichecker.Main(
+		assertCheckAnalyzer,
+		fixtureDataAnalyzer,
+		namedReturnsAnalyzer,
+		receiverNamesAnalyzer,
+		valueReceiverAnalyzer,
+	)
 }

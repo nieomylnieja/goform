@@ -3,10 +3,10 @@ package lint
 // cspell:ignore Fset
 
 import (
-	"fmt"
 	"go/ast"
 	"go/token"
 	"go/types"
+	"slices"
 
 	"golang.org/x/tools/go/analysis"
 )
@@ -57,13 +57,9 @@ func runValueReceiver(pass *analysis.Pass) (any, error) {
 			description = "empty"
 		}
 		pass.Report(analysis.Diagnostic{
-			Pos: receiverType.Pos(),
-			End: receiverType.End(),
-			Message: fmt.Sprintf(
-				"use a value receiver for %s struct %s",
-				description,
-				method.receiverType.Obj().Name(),
-			),
+			Pos:     receiverType.Pos(),
+			End:     receiverType.End(),
+			Message: "use a value receiver for " + description + " struct " + method.receiverType.Obj().Name(),
 		})
 	}
 	return nil, nil
@@ -126,8 +122,8 @@ func receiverFieldsAreCopyable(typ types.Type, pkg *types.Package) bool {
 	case *types.Array:
 		return receiverFieldsAreCopyable(typ.Elem(), pkg)
 	case *types.Struct:
-		for i := range typ.NumFields() {
-			if !receiverFieldsAreCopyable(typ.Field(i).Type(), pkg) {
+		for field := range typ.Fields() {
+			if !receiverFieldsAreCopyable(field.Type(), pkg) {
 				return false
 			}
 		}
@@ -240,8 +236,8 @@ func receiverUseIsReadOnly(pass *analysis.Pass, receiver *ast.Ident, stack []ast
 	}
 	var expr ast.Expr = receiver
 	field := false
-	for i := len(stack) - 1; i >= 0; i-- {
-		switch parent := stack[i].(type) {
+	for i, node := range slices.Backward(stack) {
+		switch parent := node.(type) {
 		case *ast.ParenExpr:
 			expr = parent
 			continue
@@ -271,7 +267,7 @@ func receiverUseIsReadOnly(pass *analysis.Pass, receiver *ast.Ident, stack []ast
 				continue
 			}
 		}
-		return field && receiverFieldUseIsReadOnly(pass, expr, stack[i])
+		return field && receiverFieldUseIsReadOnly(pass, expr, node)
 	}
 	return false
 }
@@ -299,10 +295,8 @@ func receiverCallsOwnMethod(pass *analysis.Pass, receiver *ast.Ident, method *as
 func receiverFieldUseIsReadOnly(pass *analysis.Pass, expr ast.Expr, parent ast.Node) bool {
 	switch parent := parent.(type) {
 	case *ast.AssignStmt:
-		for _, lhs := range parent.Lhs {
-			if lhs == expr {
-				return false
-			}
+		if slices.Contains(parent.Lhs, expr) {
+			return false
 		}
 	case *ast.IncDecStmt, *ast.SendStmt:
 		return false
@@ -341,8 +335,8 @@ func receiverValueIsDetached(typ types.Type) bool {
 	case *types.Array:
 		return receiverValueIsDetached(typ.Elem())
 	case *types.Struct:
-		for i := range typ.NumFields() {
-			if !receiverValueIsDetached(typ.Field(i).Type()) {
+		for field := range typ.Fields() {
+			if !receiverValueIsDetached(field.Type()) {
 				return false
 			}
 		}
