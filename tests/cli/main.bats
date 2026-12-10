@@ -197,6 +197,19 @@ $(<"${TESTDATA}/fmt-help.txt")" ]
     [ "${stderr}" = "" ]
 }
 
+@test "lint accepts camelCase rule names" {
+    prepare_lint_module
+
+    local name
+    for name in assertCheck fixtureData namedReturns receiverNames structReturn valueReceiver; do
+        run_cli lint "-${name}" .
+
+        [ "${status}" -eq 0 ]
+        [ "${output}" = "" ]
+        [ "${stderr}" = "" ]
+    done
+}
+
 @test "lint findings use stderr and status 3" {
     prepare_lint_module
     printf 'package example\n\nfunc results() (int, int, int) { return 0, 0, 0 }\n' >example.go
@@ -220,7 +233,7 @@ $(<"${TESTDATA}/fmt-help.txt")" ]
     [[ "${stderr}" == *'/nested/broken_test.go:'* ]]
 }
 
-@test "lint enables structreturn by default and supports selecting or disabling it" {
+@test "lint enables structReturn by default and supports selecting or disabling it" {
     prepare_lint_module
     printf 'package example\n\ntype result struct { A, B, C int }\nfunc newResult() result { return result{} }\n' >example.go
 
@@ -230,13 +243,13 @@ $(<"${TESTDATA}/fmt-help.txt")" ]
     [ "${output}" = "" ]
     [[ "${stderr}" == "${BATS_TEST_TMPDIR}/example.go:"* ]]
 
-    run_cli lint -structreturn .
+    run_cli lint -structReturn .
 
     [ "${status}" -eq 3 ]
     [ "${output}" = "" ]
     [[ "${stderr}" == "${BATS_TEST_TMPDIR}/example.go:"* ]]
 
-    run_cli lint -structreturn=false .
+    run_cli lint -structReturn=false .
 
     [ "${status}" -eq 0 ]
     [ "${output}" = "" ]

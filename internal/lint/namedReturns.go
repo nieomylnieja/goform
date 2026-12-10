@@ -6,8 +6,8 @@ import (
 	"golang.org/x/tools/go/analysis"
 )
 
-var namedReturnsAnalyzer = &analysis.Analyzer{
-	Name: "namedreturns",
+var namedReturns = &analysis.Analyzer{
+	Name: "namedReturns",
 	Doc:  "require named results in signatures with three or more results",
 	Run:  runNamedReturns,
 }

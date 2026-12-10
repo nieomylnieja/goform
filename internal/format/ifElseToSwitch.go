@@ -10,9 +10,9 @@ import (
 	"strings"
 )
 
-type ifElseToSwitchRule struct{}
+type ifElseToSwitch struct{}
 
-func (ifElseToSwitchRule) edits(s source) []edit {
+func (ifElseToSwitch) edits(s source) []edit {
 	var conditions switchConditionTypes
 	var edits []edit
 	var measureFrom token.Pos

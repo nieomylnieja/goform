@@ -17,11 +17,11 @@ func RunCommand(args []string) {
 	os.Args = append([]string{"goform lint"}, args...)
 	flag.CommandLine = flag.NewFlagSet(os.Args[0], flag.ExitOnError)
 	multichecker.Main(
-		assertCheckAnalyzer,
-		fixtureDataAnalyzer,
-		namedReturnsAnalyzer,
-		receiverNamesAnalyzer,
-		structReturnAnalyzer,
-		valueReceiverAnalyzer,
+		assertCheck,
+		fixtureData,
+		namedReturns,
+		receiverNames,
+		structReturn,
+		valueReceiver,
 	)
 }

@@ -10,8 +10,8 @@ import (
 	"golang.org/x/tools/go/analysis"
 )
 
-var fixtureDataAnalyzer = &analysis.Analyzer{
-	Name: "fixturedata",
+var fixtureData = &analysis.Analyzer{
+	Name: "fixtureData",
 	Doc:  "move large inline test data to testdata files",
 	Run:  runFixtureData,
 }

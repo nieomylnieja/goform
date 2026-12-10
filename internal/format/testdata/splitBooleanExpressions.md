@@ -1,4 +1,4 @@
-# Split boolean expressions
+# splitBooleanExpressions
 
 ## packed operands in a condition
 
