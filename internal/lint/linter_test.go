@@ -17,3 +17,7 @@ func TestNamedReturns(t *testing.T) {
 func TestFixtureData(t *testing.T) {
 	analysistest.Run(t, analysistest.TestData(), fixtureDataAnalyzer, "fixturedata")
 }
+
+func TestReceiverNames(t *testing.T) {
+	analysistest.Run(t, analysistest.TestData(), receiverNamesAnalyzer, "receivernames")
+}
