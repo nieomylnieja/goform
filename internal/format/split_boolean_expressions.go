@@ -23,7 +23,7 @@ func (splitBooleanExpressionsRule) edits(s source) []edit {
 			return true
 		}
 		changes := splitBooleanExpression(s, expr)
-		if len(changes) == 0 {
+		if len(changes) == 0 || !s.allows(changes) {
 			return true
 		}
 		edits = append(edits, changes...)

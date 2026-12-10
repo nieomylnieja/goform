@@ -1,0 +1,40 @@
+package example
+
+type record struct{ X, Y int }
+
+var unchanged = record{
+	X: 1, Y: 2,
+}
+
+var changed = record{
+	X: 30,
+	Y: 40,
+}
+
+func consume(values ...string) {}
+
+func calls() {
+	consume(
+		"a long argument to force wrapping of this function call",
+		"another long argument to force wrapping of this function call",
+	)
+}
+
+func branches(n int) int {
+	if n == 1 {
+		return 1
+	} else {
+		return 3
+	}
+}
+
+func flags(a, b, c bool) bool {
+	return a ||
+		b &&
+		c
+}
+
+func partial() {
+	consume("a long argument that would require wrapping this call but leave its unchanged closing parenthesis on another line",
+		"unchanged")
+}

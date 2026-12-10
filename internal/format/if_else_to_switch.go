@@ -32,13 +32,16 @@ func (ifElseToSwitchRule) edits(s source) []edit {
 		}
 		initializers := conditions.initializers(s, stmt, stack)
 		scoped := len(initializers) > 0 && conditions.initializersNeedBlock(stack, initializers)
-		edits = append(
-			edits,
-			edit{
+		changes := []edit{
+			{
 				start: stmt.Pos(), end: stmt.End(),
 				text: rewriteIfElse(s, stmt, conditions.tag(s, stmt, len(initializers) > 0), initializers, scoped),
 			},
-		)
+		}
+		if !s.allows(changes) {
+			return true
+		}
+		edits = append(edits, changes...)
 		measureFrom = s.lineEnd(s.line(stmt.End())) + 1
 		return false
 	})

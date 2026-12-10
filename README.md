@@ -37,6 +37,31 @@ Pass Go package patterns to check other packages.
 goform lint ./...
 ```
 
+Use `-since <ref>` to restrict either command to lines changed since the common
+ancestor of `HEAD` and a Git ref:
+
+```sh
+goform fmt -since origin/main -w .
+goform lint -since origin/main ./...
+```
+
+Git must be available, and both refs must exist locally with a common ancestor.
+The comparison includes committed, staged, and unstaged changes, plus untracked
+Go files that Git does not ignore. Deleted lines do not select adjacent lines.
+Renamed files select only changed lines when Git recognizes the rename.
+
+The formatter leaves unchanged lines intact. It skips a transformation if any
+of its edits would touch an unchanged line. Lines produced by an accepted edit
+remain eligible for later rules. With `-since`, `fmt` requires a file or directory
+path and prints only changed files unless `-w` is set.
+It skips symlink files because changes to a link do not describe source changes
+in its target.
+
+The linter still loads and analyzes complete packages, including their tests.
+It reports only findings whose starting line changed. Package-loading and
+analysis errors remain visible. Without a package pattern, `lint -since <ref>`
+checks the current package.
+
 ## Rules
 
 | Rule                            | Type   | Behavior                                                                                                                                      |

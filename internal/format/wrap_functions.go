@@ -48,7 +48,7 @@ func (r wrapFunctionsRule) edits(s source) []edit {
 				changes = args.wrap(s)
 			}
 		}
-		if len(changes) == 0 {
+		if len(changes) == 0 || !s.allows(changes) {
 			return true
 		}
 		edits = append(edits, changes...)

@@ -27,7 +27,7 @@ func (splitStructLiteralsRule) edits(s source) []edit {
 			list.items[i] = listItem{start: elt.Pos(), end: elt.End()}
 		}
 		changes := list.wrap(s)
-		if len(changes) == 0 || !resolved.isStruct(s, lit) {
+		if len(changes) == 0 || !s.allows(changes) || !resolved.isStruct(s, lit) {
 			return true
 		}
 		edits = append(edits, changes...)

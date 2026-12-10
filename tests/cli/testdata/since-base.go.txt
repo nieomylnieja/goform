@@ -1,0 +1,35 @@
+package example
+
+type record struct{ X, Y int }
+
+var unchanged = record{
+	X: 1, Y: 2,
+}
+
+var changed = record{
+	X: 3, Y: 4,
+}
+
+func consume(values ...string) {}
+
+func calls() {
+	consume("short")
+}
+
+func branches(n int) int {
+	if n == 1 {
+		return 1
+	} else {
+		return 2
+	}
+}
+
+func flags(a, b, c bool) bool {
+	return a && b &&
+		c
+}
+
+func partial() {
+	consume("short",
+		"unchanged")
+}
