@@ -1,4 +1,6 @@
 Usage: goform fmt [path]
        goform fmt -w path
 Format Go source from a file, directory tree, or standard input. Print the result by default.
+  -since value
+    	format only lines changed since the merge base of HEAD and Git ref
   -w	write formatted source back to the source files

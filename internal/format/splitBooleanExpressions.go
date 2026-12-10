@@ -8,13 +8,9 @@ import (
 
 type splitBooleanExpressions struct{}
 
-func (splitBooleanExpressions) edits(s source) []edit {
-	var edits []edit
-	var measureFrom token.Pos
+func (splitBooleanExpressions) edits(s source) []editGroup {
+	var groups []editGroup
 	ast.PreorderStack(s.tree, nil, func(node ast.Node, stack []ast.Node) bool {
-		if node.Pos() < measureFrom {
-			return false
-		}
 		expr, ok := booleanBinary(node)
 		if !ok || s.line(expr.Pos()) == s.line(expr.End()) {
 			return true
@@ -26,12 +22,10 @@ func (splitBooleanExpressions) edits(s source) []edit {
 		if len(changes) == 0 {
 			return true
 		}
-		edits = append(edits, changes...)
-		// Measure nested and neighboring expressions after their lines move.
-		measureFrom = s.lineEnd(s.line(expr.End())) + 1
-		return false
+		groups = append(groups, editGroup{start: expr.Pos(), end: expr.End(), edits: changes})
+		return true
 	})
-	return edits
+	return groups
 }
 
 type booleanOperand struct {

@@ -1,6 +1,7 @@
 #!/usr/bin/env bats
 # Bats runs tests after it loads the file-local helpers.
 # shellcheck disable=SC2218
+# cspell:ignore gpgsign
 
 setup_file() {
     export GOFORM_BIN="${BATS_TEST_DIRNAME}/../../bin/goform"
@@ -254,6 +255,364 @@ $(<"${TESTDATA}/fmt-help.txt")" ]
     [ "${status}" -eq 0 ]
     [ "${output}" = "" ]
     [ "${stderr}" = "" ]
+
+    prepare_git_repository
+
+    run_cli lint -since HEAD -structReturn .
+
+    [ "${status}" -eq 0 ]
+    [ "${output}" = "" ]
+    [ "${stderr}" = "" ]
+
+    sed 's/newResult/changedResult/' example.go >changed.txt
+    cp -- changed.txt example.go
+
+    run_cli lint -since HEAD -structReturn .
+
+    [ "${status}" -eq 3 ]
+    [ "${output}" = "" ]
+    [[ "${stderr}" == "${BATS_TEST_TMPDIR}/example.go:4:"* ]]
+}
+
+@test "fmt -since selects changed lines from the merge base and preserves unchanged lines" {
+    # Give main and feature a shared ancestor.
+    cp -- "${TESTDATA}/since-base.go.txt" example.go
+    prepare_git_repository
+    git branch feature
+
+    # Advance main so comparing against its tip would produce a different diff.
+    cp -- "${TESTDATA}/since-formatted.go.txt" example.go
+    git add example.go
+    git commit -qm 'advance target'
+
+    # Change feature independently of main.
+    git checkout -q feature
+    cp -- "${TESTDATA}/since-source.go.txt" example.go
+    git add example.go
+    git commit -qm 'change branch'
+
+    # Broad Git context must not select unchanged lines.
+    git config diff.interHunkContext 100
+
+    GIT_DIFF_OPTS=-U100 run_cli fmt -since main example.go
+
+    [ "${status}" -eq 0 ]
+    [ "${output}" = "$(<"${TESTDATA}/since-formatted.go.txt")"$'\n' ]
+    [ "${stderr}" = "" ]
+    cmp -- "${TESTDATA}/since-source.go.txt" example.go
+
+    run_cli fmt -since main -w .
+
+    [ "${status}" -eq 0 ]
+    [ "${output}" = "" ]
+    [ "${stderr}" = "" ]
+    cmp -- "${TESTDATA}/since-formatted.go.txt" example.go
+
+    run_cli fmt -since main -w .
+
+    [ "${status}" -eq 0 ]
+    [ "${output}" = "" ]
+    [ "${stderr}" = "" ]
+    cmp -- "${TESTDATA}/since-formatted.go.txt" example.go
+}
+
+@test "fmt -since handles renamed, staged, unstaged, and untracked files from a subdirectory" {
+    # Include invalid baseline source that must remain untouched.
+    mkdir sources
+    cp -- "${TESTDATA}/since-base.go.txt" sources/old.go
+    cp -- "${TESTDATA}/source.go.txt" sources/pure.go
+    cp -- "${TESTDATA}/since-base.go.txt" sources/unstaged.go
+    printf 'package example\n\nvar deleted = 1\n' >sources/deleted.go
+    printf 'not Go source\n' >sources/untouched.go
+    prepare_git_repository
+
+    # Stage an edited rename with whitespace and quotes in its path.
+    local renamed=$'renamed "file"\t\n.go'
+    git mv sources/old.go "sources/${renamed}"
+    cp -- "${TESTDATA}/since-source.go.txt" "sources/${renamed}"
+    git add -- "sources/${renamed}"
+
+    # Leave another edit unstaged, a rename unchanged, and a tracked file deleted.
+    cp -- "${TESTDATA}/since-source.go.txt" sources/unstaged.go
+    git mv sources/pure.go 'sources/pure rename.go'
+    git rm -q sources/deleted.go
+
+    # New staged and untracked files count as entirely changed.
+    cp -- "${TESTDATA}/source.go.txt" sources/staged.go
+    git add sources/staged.go
+    cp -- "${TESTDATA}/source.go.txt" 'sources/untracked file.go'
+
+    # Ignored Go files must remain untouched.
+    printf 'ignored.go\n' >.gitignore
+    printf 'not Go source\n' >sources/ignored.go
+
+    cd sources
+
+    run_cli fmt -since HEAD -w .
+
+    [ "${status}" -eq 0 ]
+    [ "${output}" = "" ]
+    [ "${stderr}" = "" ]
+    cmp -- "${TESTDATA}/since-formatted.go.txt" "${renamed}"
+    cmp -- "${TESTDATA}/since-formatted.go.txt" unstaged.go
+    cmp -- "${TESTDATA}/formatted.go.txt" staged.go
+    cmp -- "${TESTDATA}/formatted.go.txt" 'untracked file.go'
+    cmp -- "${TESTDATA}/source.go.txt" 'pure rename.go'
+    [ "$(<untouched.go)" = 'not Go source' ]
+    [ "$(<ignored.go)" = 'not Go source' ]
+    [ ! -e deleted.go ]
+}
+
+@test "fmt -since skips deletion-only changes and prints no unchanged files" {
+    cp -- "${TESTDATA}/source.go.txt" example.go
+    printf '// deleted comment\n' >>example.go
+    prepare_git_repository
+
+    # Remove only the comment. No surviving source line should be selected.
+    cp -- "${TESTDATA}/source.go.txt" example.go
+
+    run_cli fmt -since HEAD .
+
+    [ "${status}" -eq 0 ]
+    [ "${output}" = "" ]
+    [ "${stderr}" = "" ]
+    cmp -- "${TESTDATA}/source.go.txt" example.go
+}
+
+@test "fmt -since preserves the boundary before an unchanged closing line" {
+    printf 'package example\nfunc old() (\nstring,\nfloat64,\n) { panic(0) }\n' >example.go
+    prepare_git_repository
+
+    # Change the signature while leaving the closing parenthesis line untouched.
+    printf 'package example\nfunc changed() (\nbool,\nint,\n) { panic(0) }\n' >example.go
+    cp -- example.go expected.txt
+
+    run_cli fmt -since HEAD -w example.go
+
+    [ "${status}" -eq 0 ]
+    [ "${output}" = "" ]
+    [ "${stderr}" = "" ]
+    cmp -- expected.txt example.go
+}
+
+@test "fmt -since handles binary attributes and a symlinked checkout without reading unrelated files" {
+    # Mark Go files as binary to exercise forced text diffs.
+    mkdir repository
+    cd repository
+    printf 'package example\n' >example.go
+    printf '*.go -diff\n' >.gitattributes
+    prepare_git_repository
+    cp -- "${TESTDATA}/source.go.txt" example.go
+
+    # An unreadable file outside the requested path must not block formatting.
+    mkdir unrelated
+    printf 'package unrelated\n' >unrelated/unreadable.go
+    chmod 000 unrelated/unreadable.go
+
+    # Resolve directory symlinks, but keep source file symlinks distinct from their targets.
+    ln -s example.go alias.go
+    ln -s "${PWD}" ../checkout
+    cd ../checkout
+
+    run_cli fmt -since HEAD example.go
+
+    [ "${status}" -eq 0 ]
+    [ "${output}" = "$(<"${TESTDATA}/formatted.go.txt")"$'\n' ]
+    [ "${stderr}" = "" ]
+
+    run_cli fmt -since HEAD -w alias.go
+
+    [ "${status}" -eq 0 ]
+    [ "${output}" = "" ]
+    [ "${stderr}" = "" ]
+    cmp -- "${TESTDATA}/source.go.txt" example.go
+}
+
+@test "fmt -since rejects stdin and empty refs with status 2" {
+    prepare_git_repository
+    local mode
+    for mode in omitted dash; do
+        if [ "${mode}" = omitted ]; then
+            run_cli fmt -since HEAD <"${TESTDATA}/source.go.txt"
+        else
+            run_cli fmt -since HEAD - <"${TESTDATA}/source.go.txt"
+        fi
+
+        [ "${status}" -eq 2 ]
+        [ "${output}" = "" ]
+        [ "${stderr}" = 'goform fmt: -since requires a path' ]
+    done
+
+    run_cli fmt -since= .
+
+    [ "${status}" -eq 2 ]
+    [ "${output}" = "" ]
+    [ "${stderr}" = "invalid value \"\" for flag -since: -since requires a nonempty Git ref
+$(<"${TESTDATA}/fmt-help.txt")" ]
+}
+
+@test "since reports unavailable refs and repositories for both commands" {
+    prepare_lint_module
+    local command
+    for command in fmt lint; do
+        run_cli "${command}" -since HEAD .
+
+        [ "${status}" -eq 2 ]
+        [ "${output}" = "" ]
+        # Git supplies the repository path and driver-specific usage follows.
+        [[ "${stderr}" == *'not a git repository'* ]]
+    done
+
+    # Git now has a repository, but the requested ref still does not exist.
+    prepare_git_repository
+    for command in fmt lint; do
+        run_cli "${command}" -since missing-ref .
+
+        [ "${status}" -eq 2 ]
+        [ "${output}" = "" ]
+        [[ "${stderr}" == *'git rev-parse:'* ]]
+    done
+}
+
+@test "lint -since suppresses old findings and reports changed lines including tests" {
+    # Put an existing finding in the baseline.
+    printf 'module cli.example/test\n' >go.mod
+    printf 'package example\n\nfunc old() (int, int, int) { return 0, 0, 0 }\n' >example.go
+    prepare_git_repository
+
+    # Changing its source line makes the existing finding reportable.
+    printf 'package example\n\nfunc old() (int, int, int) { return 1, 0, 0 }\n' >example.go
+
+    run_cli lint -since HEAD
+
+    [ "${status}" -eq 3 ]
+    [ "${output}" = "" ]
+    [[ "${stderr}" == "${BATS_TEST_TMPDIR}/example.go:3:"* ]]
+
+    # Commit the change so the finding is excluded from the next comparison.
+    git add example.go
+    git commit -qm 'change old result'
+
+    run_cli lint -since=HEAD -c 1 -json
+
+    [ "${status}" -eq 0 ]
+    [ "${output}" = $'{}\n' ]
+    [ "${stderr}" = "" ]
+
+    # Add a new finding beside the unchanged one.
+    printf '\nfunc changed() (int, int, int) { return 0, 0, 0 }\n' >>example.go
+
+    run_cli lint -since HEAD
+
+    [ "${status}" -eq 3 ]
+    [ "${output}" = "" ]
+    [[ "${stderr}" == "${BATS_TEST_TMPDIR}/example.go:5:"* ]]
+    [[ "${stderr}" != *$'\n'* ]]
+
+    # Make both ordinary functions baseline code before adding a test-only finding.
+    git add example.go
+    git commit -qm 'add changed signature'
+
+    printf 'package example\n\nfunc added() (int, int, int) { return 0, 0, 0 }\n' >example_test.go
+
+    run_cli lint -since HEAD .
+
+    [ "${status}" -eq 3 ]
+    [ "${output}" = "" ]
+    [[ "${stderr}" == "${BATS_TEST_TMPDIR}/example_test.go:3:"* ]]
+    [[ "${stderr}" != *$'\n'* ]]
+}
+
+@test "lint -since uses physical lines and preserves JSON output" {
+    printf 'module cli.example/test\n' >go.mod
+    printf 'package example\n' >example.go
+    prepare_git_repository
+    printf 'package example\n\n//line virtual.go:500\nfunc added() (int, int, int) { return 0, 0, 0 }\n' >>example_test.go
+
+    run_cli lint -since HEAD -json .
+
+    [ "${status}" -eq 0 ]
+    [[ "${output}" == *'virtual.go:500'* ]]
+    [ "${stderr}" = "" ]
+}
+
+@test "lint -since preserves package load errors when no lines changed" {
+    prepare_lint_module
+    prepare_git_repository
+
+    run_cli lint -since HEAD ./...
+
+    [ "${status}" -eq 1 ]
+    [ "${output}" = "" ]
+    [[ "${stderr}" == *'/nested/broken_test.go:'* ]]
+}
+
+@test "lint -since maps cgo findings back to physical source lines" {
+    if [ "$(go env CGO_ENABLED)" != 1 ]; then
+        skip 'cgo is disabled'
+    fi
+
+    # Give two functions the same logical location to test physical-line selection.
+    printf 'module cli.example/test\n' >go.mod
+    printf 'package example\n\nimport "C"\n\n//line virtual.go:500:1\nfunc oldname() (int, int, error) { panic(0) }\n//line virtual.go:500:1\nfunc before() (int, int, error) { panic(0) }\n' >example.go
+    prepare_git_repository
+
+    # Change only the second function's physical source line.
+    sed 's/func before/func changed/' example.go >changed.txt
+    cp -- changed.txt example.go
+
+    run_cli lint -since HEAD .
+
+    [ "${status}" -eq 3 ]
+    [ "${output}" = "" ]
+    [[ "${stderr}" == *'/virtual.go:500:'* ]]
+    [[ "${stderr}" != *$'\n'* ]]
+
+    git add example.go
+    git commit -qm 'change cgo signature'
+
+    # An inline import lets cgo shift columns on the function's physical line.
+    printf 'package example\nimport "C"; func inline() (int, int, error) { panic(0) }\n' >example.go
+
+    run_cli lint -since HEAD .
+
+    [ "${status}" -eq 3 ]
+    [ "${output}" = "" ]
+    [[ "${stderr}" == "${BATS_TEST_TMPDIR}/example.go:2:"* ]]
+    [[ "${stderr}" != *$'\n'* ]]
+
+    # Combine the cgo rewrite with an authored inline line directive.
+    printf 'package example\nimport /*line other.go:30:1*/ "C"; func inline() (int, int, error) { panic(0) }\n' >example.go
+
+    run_cli lint -since HEAD .
+
+    [ "${status}" -eq 3 ]
+    [ "${output}" = "" ]
+    [[ "${stderr}" == *'/other.go:30:'* ]]
+    [[ "${stderr}" != *$'\n'* ]]
+}
+
+@test "lint -since treats an untransformed cgo marker as ordinary source" {
+    printf 'module cli.example/test\n' >go.mod
+    printf '// Code generated by cmd/cgo; DO NOT EDIT.\n\npackage example\n' >example.go
+    prepare_git_repository
+    printf '\nfunc changed() (int, int, error) { panic(0) }\n' >>example.go
+
+    run_cli lint -since HEAD .
+
+    [ "${status}" -eq 3 ]
+    [ "${output}" = "" ]
+    [[ "${stderr}" == "${BATS_TEST_TMPDIR}/example.go:5:"* ]]
+    [[ "${stderr}" != *$'\n'* ]]
+
+    printf '// Code generated by cmd/cgo; DO NOT EDIT.\n\n//line /missing/source.go:1:1\npackage example\nfunc changed() (int, int, error) { panic(0) }\n' >example.go
+
+    run_cli lint -since HEAD .
+
+    [ "${status}" -eq 3 ]
+    [ "${output}" = "" ]
+    [[ "${stderr}" == '/missing/source.go:2:'* ]]
+    [[ "${stderr}" != *$'\n'* ]]
 }
 
 run_cli() {
@@ -288,4 +647,14 @@ prepare_lint_module() {
     mkdir nested
     printf 'package nested\n' >nested/example.go
     printf 'package nested\n\nfunc broken(\n' >nested/broken_test.go
+}
+
+prepare_git_repository() {
+    export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1
+    git -c init.templateDir= init -qb main
+    git config user.name 'CLI tests'
+    git config user.email cli@example.invalid
+    git config commit.gpgsign false
+    git add .
+    git commit -qm base --allow-empty
 }

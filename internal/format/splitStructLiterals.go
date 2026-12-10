@@ -10,14 +10,10 @@ import (
 
 type splitStructLiterals struct{}
 
-func (splitStructLiterals) edits(s source) []edit {
+func (splitStructLiterals) edits(s source) []editGroup {
 	var resolved literalTypes
-	var edits []edit
-	var measureFrom token.Pos
+	var groups []editGroup
 	ast.PreorderStack(s.tree, nil, func(node ast.Node, _ []ast.Node) bool {
-		if node.Pos() < measureFrom {
-			return false
-		}
 		lit, ok := node.(*ast.CompositeLit)
 		if !ok || len(lit.Elts) == 0 || s.line(lit.Lbrace) == s.line(lit.Rbrace) {
 			return true
@@ -30,14 +26,10 @@ func (splitStructLiterals) edits(s source) []edit {
 		if len(changes) == 0 || !resolved.isStruct(s, lit) {
 			return true
 		}
-		edits = append(edits, changes...)
-		// A moved closing brace can change the indentation of a following literal on its line.
-		if s.indentation(lit.Rbrace) != s.indentation(lit.Lbrace) {
-			measureFrom = s.lineEnd(s.line(lit.Rbrace)) + 1
-		}
-		return false
+		groups = append(groups, editGroup{start: lit.Pos(), end: lit.End(), edits: changes})
+		return true
 	})
-	return edits
+	return groups
 }
 
 type literalTypes struct {
