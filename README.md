@@ -11,6 +11,7 @@ goform is a collection of my personal and opinionated linter and formatter rules
 | Split boolean expressions       | format | Puts each operand of a multiline logical expression on its own line.                                                                           |
 | Convert if/else to switch       | format | Uses value switches for constant comparisons. Moves safe multiple initializers before a single switch.                                         |
 | `assertcheck`                   | lint   | Flags three or more consecutive Testify assertions on fields of one struct or entries of one map. Suggests one assertion for the whole value.  |
+| `fixturedata`                   | lint   | Flags inline constant strings in test files at 10 lines or 1024 bytes. Suggests reading or embedding a file from `testdata`.                   |
 | `namedreturns`                  | lint   | Requires a name for each result in signatures with three or more results. Blank identifiers (`_`) do not count as names.                       |
 
 The struct rule uses type information from the input file. If it cannot resolve
@@ -36,6 +37,11 @@ The rule leaves chains with defined boolean conditions unchanged.
 It also leaves chains unchanged when the input
 file does not contain enough type information to check their conditions.
 Type checks use only the input file; they do not load other package files.
+
+`fixturedata` checks constant strings, including concatenations, in `_test.go`
+files. It measures decoded string contents, including whitespace, without parsing
+the data format. It ignores generated files and reports findings without changing
+files.
 
 ## Install
 
