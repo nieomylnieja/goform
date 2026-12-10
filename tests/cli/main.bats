@@ -4,7 +4,7 @@
 
 setup_file() {
     export GOFORM_BIN="${BATS_TEST_DIRNAME}/../../bin/goform"
-    export FIXTURES="${BATS_TEST_DIRNAME}/fixtures"
+    export TESTDATA="${BATS_TEST_DIRNAME}/testdata"
     export LC_ALL=C TERM=dumb COLUMNS=80 NO_COLOR=1
     export GOENV=off GOWORK=off GOPROXY=off GOTOOLCHAIN=local GO111MODULE=on GOFLAGS=
 }
@@ -19,7 +19,7 @@ setup() {
         run_cli "${flag}"
 
         [ "${status}" -eq 0 ]
-        [ "${output}" = "$(<"${FIXTURES}/usage.txt")"$'\n' ]
+        [ "${output}" = "$(<"${TESTDATA}/usage.txt")"$'\n' ]
         [ "${stderr}" = "" ]
     done
 }
@@ -29,7 +29,7 @@ setup() {
 
     [ "${status}" -eq 2 ]
     [ "${output}" = "" ]
-    [ "${stderr}" = "$(<"${FIXTURES}/usage.txt")" ]
+    [ "${stderr}" = "$(<"${TESTDATA}/usage.txt")" ]
 }
 
 @test "unknown command reports the command and usage with status 2" {
@@ -38,7 +38,7 @@ setup() {
     [ "${status}" -eq 2 ]
     [ "${output}" = "" ]
     [ "${stderr}" = "goform: unknown command \"unknown\"
-$(<"${FIXTURES}/usage.txt")" ]
+$(<"${TESTDATA}/usage.txt")" ]
 }
 
 @test "fmt help flags print subcommand usage" {
@@ -48,7 +48,7 @@ $(<"${FIXTURES}/usage.txt")" ]
 
         [ "${status}" -eq 0 ]
         [ "${output}" = "" ]
-        [ "${stderr}" = "$(<"${FIXTURES}/fmt-help.txt")" ]
+        [ "${stderr}" = "$(<"${TESTDATA}/fmt-help.txt")" ]
     done
 }
 
@@ -58,7 +58,7 @@ $(<"${FIXTURES}/usage.txt")" ]
     [ "${status}" -eq 2 ]
     [ "${output}" = "" ]
     [ "${stderr}" = "flag provided but not defined: -unknown
-$(<"${FIXTURES}/fmt-help.txt")" ]
+$(<"${TESTDATA}/fmt-help.txt")" ]
 }
 
 @test "fmt rejects multiple paths with status 2" {
@@ -66,37 +66,37 @@ $(<"${FIXTURES}/fmt-help.txt")" ]
 
     [ "${status}" -eq 2 ]
     [ "${output}" = "" ]
-    [ "${stderr}" = "$(<"${FIXTURES}/fmt-help.txt")" ]
+    [ "${stderr}" = "$(<"${TESTDATA}/fmt-help.txt")" ]
 }
 
 @test "fmt reads stdin with an omitted path or a dash" {
     local mode
     for mode in omitted dash; do
         if [ "${mode}" = omitted ]; then
-            run_cli fmt <"${FIXTURES}/source.go.txt"
+            run_cli fmt <"${TESTDATA}/source.go.txt"
         else
-            run_cli fmt - <"${FIXTURES}/source.go.txt"
+            run_cli fmt - <"${TESTDATA}/source.go.txt"
         fi
 
         [ "${status}" -eq 0 ]
-        [ "${output}" = "$(<"${FIXTURES}/formatted.go.txt")"$'\n' ]
+        [ "${output}" = "$(<"${TESTDATA}/formatted.go.txt")"$'\n' ]
         [ "${stderr}" = "" ]
     done
 }
 
 @test "fmt prints a file without changing it" {
-    cp -- "${FIXTURES}/source.go.txt" 'source file.go'
+    cp -- "${TESTDATA}/source.go.txt" 'source file.go'
 
     run_cli fmt 'source file.go'
 
     [ "${status}" -eq 0 ]
-    [ "${output}" = "$(<"${FIXTURES}/formatted.go.txt")"$'\n' ]
+    [ "${output}" = "$(<"${TESTDATA}/formatted.go.txt")"$'\n' ]
     [ "${stderr}" = "" ]
-    cmp -- "${FIXTURES}/source.go.txt" 'source file.go'
+    cmp -- "${TESTDATA}/source.go.txt" 'source file.go'
 }
 
 @test "fmt -w writes the file and preserves its hard links" {
-    cp -- "${FIXTURES}/source.go.txt" 'source file.go'
+    cp -- "${TESTDATA}/source.go.txt" 'source file.go'
     ln -- 'source file.go' linked.go
 
     run_cli fmt -w linked.go
@@ -104,18 +104,18 @@ $(<"${FIXTURES}/fmt-help.txt")" ]
     [ "${status}" -eq 0 ]
     [ "${output}" = "" ]
     [ "${stderr}" = "" ]
-    cmp -- "${FIXTURES}/formatted.go.txt" 'source file.go'
-    cmp -- "${FIXTURES}/formatted.go.txt" linked.go
+    cmp -- "${TESTDATA}/formatted.go.txt" 'source file.go'
+    cmp -- "${TESTDATA}/formatted.go.txt" linked.go
 }
 
 @test "fmt -w rejects stdin with status 2" {
-    run_cli fmt -w <"${FIXTURES}/source.go.txt"
+    run_cli fmt -w <"${TESTDATA}/source.go.txt"
 
     [ "${status}" -eq 2 ]
     [ "${output}" = "" ]
     [ "${stderr}" = "goform fmt: -w requires a path" ]
 
-    run_cli fmt -w - <"${FIXTURES}/source.go.txt"
+    run_cli fmt -w - <"${TESTDATA}/source.go.txt"
 
     [ "${status}" -eq 2 ]
     [ "${output}" = "" ]
@@ -148,7 +148,7 @@ $(<"${FIXTURES}/fmt-help.txt")" ]
     run_cli fmt .
 
     [ "${status}" -eq 0 ]
-    [ "${output}" = "$(cat "${FIXTURES}/formatted.go.txt" nested-formatted.txt)"$'\n' ]
+    [ "${output}" = "$(cat "${TESTDATA}/formatted.go.txt" nested-formatted.txt)"$'\n' ]
     [ "${stderr}" = "" ]
     assert_directory_files source.go.txt
 }
@@ -165,16 +165,16 @@ $(<"${FIXTURES}/fmt-help.txt")" ]
 }
 
 @test "fmt reads symlinks to Go files in a directory" {
-    cp -- "${FIXTURES}/source.go.txt" source.txt
+    cp -- "${TESTDATA}/source.go.txt" source.txt
     mkdir sources
     ln -s -- ../source.txt sources/link.go
 
     run_cli fmt sources
 
     [ "${status}" -eq 0 ]
-    [ "${output}" = "$(<"${FIXTURES}/formatted.go.txt")"$'\n' ]
+    [ "${output}" = "$(<"${TESTDATA}/formatted.go.txt")"$'\n' ]
     [ "${stderr}" = "" ]
-    cmp -- "${FIXTURES}/source.go.txt" source.txt
+    cmp -- "${TESTDATA}/source.go.txt" source.txt
 }
 
 @test "lint checks the current package when no pattern is given" {
@@ -227,16 +227,16 @@ run_cli() {
 
 prepare_directory() {
     mkdir nested
-    cp -- "${FIXTURES}/source.go.txt" example.go
-    sed 's/package example/package nested/' "${FIXTURES}/source.go.txt" >nested-original.txt
-    sed 's/package example/package nested/' "${FIXTURES}/formatted.go.txt" >nested-formatted.txt
+    cp -- "${TESTDATA}/source.go.txt" example.go
+    sed 's/package example/package nested/' "${TESTDATA}/source.go.txt" >nested-original.txt
+    sed 's/package example/package nested/' "${TESTDATA}/formatted.go.txt" >nested-formatted.txt
     cp -- nested-original.txt nested/example.go
     printf 'not Go source\n' >.hidden.go
     printf 'not Go source\n' >notes.txt
 }
 
 assert_directory_files() {
-    cmp -- "${FIXTURES}/$1" example.go
+    cmp -- "${TESTDATA}/$1" example.go
     if [ "$1" = source.go.txt ]; then
         cmp -- nested-original.txt nested/example.go
     else
