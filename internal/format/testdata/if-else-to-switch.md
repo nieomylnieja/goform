@@ -21,7 +21,7 @@ func f(ok bool) int {
 ```go
 func f(ok bool) int {
 	switch {
-	case (ok) == (0 == 0):
+	case ok:
 		return 1
 	default:
 		return 2
@@ -201,7 +201,7 @@ func f(ok bool) {
 ```go
 func f(ok bool) {
 	switch {
-	case (ok) == (0 == 0):
+	case ok:
 		for {
 			break
 		}
@@ -237,7 +237,7 @@ func f(ok bool) {
 loop:
 	for {
 		switch {
-		case (ok) == (0 == 0):
+		case ok:
 			break loop
 		default:
 			continue
@@ -258,8 +258,8 @@ func f(a, b bool) { if a {} else if b {} else {} }
 
 ```go
 func f(a, b bool) { switch {
-case (a) == (0 == 0):
-case (b) == (0 == 0):
+case a:
+case b:
 default:
 } }
 ```
@@ -286,7 +286,7 @@ func f(ok bool) string {
 ```go
 func f(ok bool) string {
 	switch /* first condition */ {
-	case (ok) == (0 == 0):
+	case ok:
 	/* header */
 		// First branch.
 		return `first
@@ -322,10 +322,9 @@ func f(ok Flag) int {
 type Flag bool
 
 func f(ok Flag) int {
-	switch {
-	case (ok) == (0 == 0):
+	if ok {
 		return 1
-	default:
+	} else {
 		return 0
 	}
 }
@@ -355,10 +354,9 @@ type Flag bool
 
 func f(ok Flag) int {
 	const true = false
-	switch {
-	case (ok) == (0 == 0):
+	if ok {
 		return 1
-	default:
+	} else {
 		return 0
 	}
 }
@@ -382,10 +380,9 @@ func f() {
 
 ```go
 func f() {
-	switch {
-	case (external.Ready()) == (0 == 0):
+	if external.Ready() {
 		ready()
-	default:
+	} else {
 		wait()
 	}
 }
@@ -415,11 +412,11 @@ func f(a, b, c bool) int {
 ```go
 func f(a, b, c bool) int {
 	switch {
-	case (a &&
+	case a &&
 		b ||
-		c) == (0 == 0):
+		c:
 		switch {
-		case (b) == (0 == 0):
+		case b:
 			return 1
 		default:
 			return 2
@@ -453,7 +450,7 @@ func f(ok bool) string {
 ```go
 func f(ok bool) string {
 	switch {
-	case (ok) == (0 == 0):
+	case ok:
 		return "first"
 	default:
 		switch x := 1; {
@@ -526,10 +523,10 @@ func f(a, b bool) int {
 ```go
 func f(a, b bool) int {
 	switch {
-	case (a) == (0 == 0):
+	case a:
 		x := 1
 		return x
-	case (b) == (0 == 0):
+	case b:
 		x := 2
 		return x
 	default:
@@ -594,9 +591,9 @@ func f() int {
 ```go
 func f() int {
 	switch {
-	case (true) == (0 == 0):
+	case true:
 		return 1
-	case (true) == (0 == 0):
+	case true:
 		return 2
 	default:
 		return 3
@@ -624,7 +621,7 @@ func f(ok bool) {
 ```go
 func f(ok bool) {
 	switch {
-	case (ok) == (0 == 0):
+	case ok:
 		{
 			goto done
 		done:
@@ -648,7 +645,7 @@ func f(ok bool) { if ok {} else //go:generate echo example
 
 ```go
 func f(ok bool) { switch {
-case (ok) == (0 == 0):
+case ok:
  //go:generate echo example
 default:
 } }
@@ -680,6 +677,109 @@ func f(n int) int {
 	case n < 0 && n != -1:
 		return 2
 	default:
+		return 3
+	}
+}
+```
+
+## boolean aliases and function calls keep their conditions
+
+### Input
+
+```go
+type Flag = bool
+
+func ready() bool { return true }
+
+func f(ok Flag) int {
+	if ready() && ok {
+		return 1
+	} else {
+		return 2
+	}
+}
+```
+
+### Want
+
+```go
+type Flag = bool
+
+func ready() bool { return true }
+
+func f(ok Flag) int {
+	switch {
+	case ready() && ok:
+		return 1
+	default:
+		return 2
+	}
+}
+```
+
+## defined boolean in a later condition preserves the whole chain
+
+### Input
+
+```go
+type Flag bool
+
+func f(a bool, b Flag) int {
+	if a {
+		return 1
+	} else if b {
+		return 2
+	} else {
+		return 3
+	}
+}
+```
+
+### Want
+
+```go
+type Flag bool
+
+func f(a bool, b Flag) int {
+	if a {
+		return 1
+	} else if b {
+		return 2
+	} else {
+		return 3
+	}
+}
+```
+
+## defined boolean after an initializer preserves the whole chain
+
+### Input
+
+```go
+type Flag bool
+
+func f(a bool, b Flag) int {
+	if a {
+		return 1
+	} else if value := b; value {
+		return 2
+	} else {
+		return 3
+	}
+}
+```
+
+### Want
+
+```go
+type Flag bool
+
+func f(a bool, b Flag) int {
+	if a {
+		return 1
+	} else if value := b; value {
+		return 2
+	} else {
 		return 3
 	}
 }

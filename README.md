@@ -20,8 +20,10 @@ The switch rule preserves condition order and initializer scope. It keeps an
 `else if` initializer in a nested statement under `default`. It leaves chains
 unchanged when a new switch would change an unlabeled `break` target.
 Standalone `if` statements stay unchanged.
-Conditions that can have a defined boolean type use `(condition) == (0 == 0)`
-so their cases remain valid without package type information.
+Conditions appear unchanged in each `case`. The rule leaves chains with defined
+boolean conditions unchanged. It also leaves chains unchanged when the input
+file does not contain enough type information to check their conditions.
+Type checks use only the input file; they do not load other package files.
 
 ## Install
 

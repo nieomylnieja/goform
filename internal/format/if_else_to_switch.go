@@ -5,12 +5,14 @@ import (
 	"go/ast"
 	"go/scanner"
 	"go/token"
+	"go/types"
 	"strings"
 )
 
 type ifElseToSwitchRule struct{}
 
 func (ifElseToSwitchRule) edits(s source) []edit {
+	var conditions switchConditionTypes
 	var edits []edit
 	var measureFrom token.Pos
 	ast.PreorderStack(s.tree, nil, func(node ast.Node, stack []ast.Node) bool {
@@ -22,6 +24,9 @@ func (ifElseToSwitchRule) edits(s source) []edit {
 			return true
 		}
 		if parent, ok := stack[len(stack)-1].(*ast.IfStmt); ok && parent.Else == stmt {
+			return true
+		}
+		if !conditions.canSwitch(s, stmt) {
 			return true
 		}
 		edits = append(edits, edit{start: stmt.Pos(), end: stmt.End(), text: rewriteIfElse(s, stmt)})
@@ -68,7 +73,7 @@ func rewriteIfElse(s source, stmt *ast.IfStmt) string {
 	for {
 		out.WriteString(lineBreak)
 		out.WriteString("case ")
-		out.WriteString(switchCondition(s, stmt))
+		out.Write(s.between(stmt.Cond.Pos(), switchConditionEnd(s, stmt)))
 		out.WriteByte(':')
 		writeSwitchComments(&out, s, switchConditionEnd(s, stmt), stmt.Body.Lbrace, indent)
 		writeSwitchBlock(&out, s, stmt.Body, indent+"\t")
@@ -99,14 +104,32 @@ func rewriteIfElse(s source, stmt *ast.IfStmt) string {
 	return out.String()
 }
 
-func switchCondition(s source, stmt *ast.IfStmt) string {
-	text := string(s.between(stmt.Cond.Pos(), switchConditionEnd(s, stmt)))
-	if isUntypedBoolean(stmt.Cond) {
-		return text
+type switchConditionTypes struct {
+	info types.Info
+}
+
+func (c *switchConditionTypes) canSwitch(s source, stmt *ast.IfStmt) bool {
+	for {
+		if !isUntypedBoolean(stmt.Cond) {
+			if c.info.Types == nil {
+				files := token.NewFileSet()
+				files.AddExistingFiles(s.file)
+				c.info.Types = make(map[ast.Expr]types.TypeAndValue)
+				config := types.Config{Error: func(error) {}}
+				_, _ = config.Check(s.tree.Name.Name, files, []*ast.File{s.tree}, &c.info)
+			}
+			typ := c.info.TypeOf(stmt.Cond)
+			// A defined boolean cannot be used directly as a case in an expressionless switch.
+			if !types.Identical(typ, types.Typ[types.Bool]) && !types.Identical(typ, types.Typ[types.UntypedBool]) {
+				return false
+			}
+		}
+		next, ok := stmt.Else.(*ast.IfStmt)
+		if !ok {
+			return true
+		}
+		stmt = next
 	}
-	// An if accepts defined boolean types, but a switch case must match the built-in bool type.
-	// Other package files can shadow bool and true, so normalize without relying on their bindings.
-	return "(" + text + ") == (0 == 0)"
 }
 
 func isUntypedBoolean(expr ast.Expr) bool {
