@@ -1,11 +1,11 @@
 # yaml-language-server: $schema=https://goreleaser.com/static/schema.json
-project_name: your-module-name
+project_name: goform
 version: 2
 
 release:
   make_latest: false
   github:
-    owner: nobl9
+    owner: nieomylnieja
     name: "{{ .ProjectName }}"
 
 builds:

@@ -3,7 +3,6 @@ package lint
 // cspell:ignore Fset
 
 import (
-	"fmt"
 	"go/ast"
 	"go/types"
 
@@ -63,7 +62,7 @@ func runValueReceiver(pass *analysis.Pass) (any, error) {
 		pass.Report(analysis.Diagnostic{
 			Pos:     receiverType.Pos(),
 			End:     receiverType.End(),
-			Message: fmt.Sprintf("use a value receiver for empty struct %s", method.receiverType.Obj().Name()),
+			Message: "use a value receiver for empty struct " + method.receiverType.Obj().Name(),
 		})
 	}
 	return nil, nil

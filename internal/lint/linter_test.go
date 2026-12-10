@@ -14,6 +14,14 @@ func TestNamedReturns(t *testing.T) {
 	analysistest.Run(t, analysistest.TestData(), namedReturnsAnalyzer, "namedreturns")
 }
 
+func TestFixtureData(t *testing.T) {
+	analysistest.Run(t, analysistest.TestData(), fixtureDataAnalyzer, "fixturedata")
+}
+
+func TestReceiverNames(t *testing.T) {
+	analysistest.Run(t, analysistest.TestData(), receiverNamesAnalyzer, "receivernames")
+}
+
 func TestValueReceiver(t *testing.T) {
 	analysistest.Run(t, analysistest.TestData(), valueReceiverAnalyzer, "valuereceiver")
 }

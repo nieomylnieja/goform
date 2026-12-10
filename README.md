@@ -9,12 +9,49 @@ goform is a collection of my personal and opinionated linter and formatter rules
 | Wrap calls and signatures       | format | Uses a 120-column limit and puts each wrapped argument, parameter, or result on its own line.                                                  |
 | Split multiline struct literals | format | Puts each field of a multiline struct literal on its own line and preserves single-line literals at any width.                                 |
 | Split boolean expressions       | format | Puts each operand of a multiline logical expression on its own line.                                                                           |
+| Convert if/else to switch       | format | Uses value switches for constant comparisons. Moves safe multiple initializers before a single switch.                                         |
 | `assertcheck`                   | lint   | Flags three or more consecutive Testify assertions on fields of one struct or entries of one map. Suggests one assertion for the whole value.  |
+| `fixturedata`                   | lint   | Flags inline constant strings in test files at 10 lines or 1024 bytes. Suggests reading or embedding a file from `testdata`.                   |
 | `namedreturns`                  | lint   | Requires a name for each result in signatures with three or more results. Blank identifiers (`_`) do not count as names.                       |
+| `receivernames`                 | lint   | Requires one- or two-letter lowercase receiver names derived from the type's CamelCase words.                                                  |
 | `valuereceiver`                 | lint   | Prefers value receivers for empty structs whose pointer methods do not use their receiver.                                                     |
 
 The struct rule uses type information from the input file. If it cannot resolve
 a type, it splits a multiline literal when every element has an identifier key.
+
+The switch rule preserves condition order and initializer scope. With multiple
+initializers, it moves pure scalar declarations before one switch when names
+and evaluation remain safe. Later initializers can read only constants or
+earlier declarations in the chain. It adds a block when needed to preserve scope.
+A single initializer stays in its switch header. Other `else if` initializers
+stay nested under `default`. Calls, division, shifts, header comments, runtime
+string operations, named result shadowing, and address or closure uses of the
+declared variables prevent moving declarations. Method calls on those variables
+also prevent moving declarations because they can take an address implicitly.
+It leaves chains unchanged when a new switch
+would change an unlabeled `break` target.
+Standalone `if` statements stay unchanged.
+Equality chains such as `n == 1`, `n == 0`, and `n == 3` become `switch n` with
+`case 1`, `case 0`, and `case 3`. The rule keeps an expressionless switch for
+calls, different variables, comments within comparisons, unresolved variable
+types, or duplicate cases. Other conditions appear unchanged in each `case`.
+The rule leaves chains with defined boolean conditions unchanged.
+It also leaves chains unchanged when the input
+file does not contain enough type information to check their conditions.
+Type checks use only the input file; they do not load other package files.
+
+`fixturedata` checks constant strings, including concatenations, in `_test.go`
+files. It measures decoded string contents, including whitespace, without parsing
+the data format. It ignores generated files and reports findings without changing
+files.
+
+`receivernames` enforces a strict form of the
+[Google receiver-name guidance](https://google.github.io/styleguide/go/decisions#receiver-names).
+The first letter must start a CamelCase word in the receiver type's name.
+The optional second letter must be the following letter or the next word's
+initial. Initialisms count as one word. For `ResponseWriter`, `r`, `w`, `re`,
+`rw`, and `wr` are valid. For `API`, `a` and `ap` are valid, but `p` is not.
+The rule permits unnamed receivers, rejects `_`, and ignores generated files.
 
 `valuereceiver` checks structs with no fields in each analyzed package variant.
 It skips a type if any pointer method uses its receiver or has no body.
