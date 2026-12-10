@@ -9,16 +9,24 @@ goform is a collection of my personal and opinionated linter and formatter rules
 | Wrap calls and signatures       | format | Uses a 120-column limit and puts each wrapped argument, parameter, or result on its own line.                                                  |
 | Split multiline struct literals | format | Puts each field of a multiline struct literal on its own line and preserves single-line literals at any width.                                 |
 | Split boolean expressions       | format | Puts each operand of a multiline logical expression on its own line.                                                                           |
-| Convert if/else to switch       | format | Converts if/else chains to switches. Uses a value switch for equality checks of one variable against constants.                                |
+| Convert if/else to switch       | format | Uses value switches for constant comparisons. Moves safe multiple initializers before a single switch.                                         |
 | `assertcheck`                   | lint   | Flags three or more consecutive Testify assertions on fields of one struct or entries of one map. Suggests one assertion for the whole value.  |
 | `namedreturns`                  | lint   | Requires a name for each result in signatures with three or more results. Blank identifiers (`_`) do not count as names.                       |
 
 The struct rule uses type information from the input file. If it cannot resolve
 a type, it splits a multiline literal when every element has an identifier key.
 
-The switch rule preserves condition order and initializer scope. It keeps an
-`else if` initializer in a nested statement under `default`. It leaves chains
-unchanged when a new switch would change an unlabeled `break` target.
+The switch rule preserves condition order and initializer scope. With multiple
+initializers, it moves pure scalar declarations before one switch when names
+and evaluation remain safe. Later initializers can read only constants or
+earlier declarations in the chain. It adds a block when needed to preserve scope.
+A single initializer stays in its switch header. Other `else if` initializers
+stay nested under `default`. Calls, division, shifts, header comments, runtime
+string operations, named result shadowing, and address or closure uses of the
+declared variables prevent moving declarations. Method calls on those variables
+also prevent moving declarations because they can take an address implicitly.
+It leaves chains unchanged when a new switch
+would change an unlabeled `break` target.
 Standalone `if` statements stay unchanged.
 Equality chains such as `n == 1`, `n == 0`, and `n == 3` become `switch n` with
 `case 1`, `case 0`, and `case 3`. The rule keeps an expressionless switch for

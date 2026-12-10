@@ -677,17 +677,601 @@ func f(n int) int {
 
 ```go
 func f(n int) int {
+	x := n + 1
+	y := x + 1
+	switch {
+	case x < 0:
+		return x
+	case y < 0:
+		return y
+	case y == 0:
+		return x
+	default:
+		return y + 1
+	}
+}
+```
+
+## initializer calls keep conditional evaluation
+
+### Input
+
+```go
+func next(n int) int { return n + 1 }
+
+func f(n int) int {
+	if x := n + 1; x < 0 {
+		return x
+	} else if y := next(x); y < 0 {
+		return y
+	} else {
+		return x + y
+	}
+}
+```
+
+### Want
+
+```go
+func next(n int) int { return n + 1 }
+
+func f(n int) int {
 	switch x := n + 1; {
 	case x < 0:
+		return x
+	default:
+		switch y := next(x); {
+		case y < 0:
+			return y
+		default:
+			return x + y
+		}
+	}
+}
+```
+
+## condition calls keep later initializers conditional
+
+### Input
+
+```go
+func negative(n *int) bool {
+	*n = -1
+	return false
+}
+
+func f(n int) int {
+	if x := n; negative(&x) {
+		return x
+	} else if y := x + 1; y < 0 {
+		return y
+	} else {
+		return x + y
+	}
+}
+```
+
+### Want
+
+```go
+func negative(n *int) bool {
+	*n = -1
+	return false
+}
+
+func f(n int) int {
+	switch x := n; {
+	case negative(&x):
 		return x
 	default:
 		switch y := x + 1; {
 		case y < 0:
 			return y
-		case y == 0:
-			return x
 		default:
-			return y + 1
+			return x + y
+		}
+	}
+}
+```
+
+## a division initializer stays after its zero guard
+
+### Input
+
+```go
+func f(n int) int {
+	if x := n; x == 0 {
+		return 0
+	} else if y := 10 / x; y == 1 {
+		return y
+	} else {
+		return x
+	}
+}
+```
+
+### Want
+
+```go
+func f(n int) int {
+	switch x := n; x {
+	case 0:
+		return 0
+	default:
+		switch y := 10 / x; y {
+		case 1:
+			return y
+		default:
+			return x
+		}
+	}
+}
+```
+
+## hoisted declarations do not shadow earlier branch reads
+
+### Input
+
+```go
+func f(n, y int) int {
+	if x := n; x < 0 {
+		return y
+	} else if y := x + 1; y < 0 {
+		return y
+	} else {
+		return x + y
+	}
+}
+```
+
+### Want
+
+```go
+func f(n, y int) int {
+	switch x := n; {
+	case x < 0:
+		return y
+	default:
+		switch y := x + 1; {
+		case y < 0:
+			return y
+		default:
+			return x + y
+		}
+	}
+}
+```
+
+## hoisted declarations keep their scope before following statements
+
+### Input
+
+```go
+func f(n int) int {
+	if x := n; x < 0 {
+		return x
+	} else if y := x + 1; y < 0 {
+		return y
+	} else {
+		// Keep the updated value.
+		n += y
+	}
+	x := n + 2
+	return x
+}
+```
+
+### Want
+
+```go
+func f(n int) int {
+	{
+		x := n
+		y := x + 1
+		switch {
+		case x < 0:
+			return x
+		case y < 0:
+			return y
+		default:
+			// Keep the updated value.
+			n += y
+		}
+	}
+	x := n + 2
+	return x
+}
+```
+
+## hoisted declarations can shadow function parameters within a block
+
+### Input
+
+```go
+func f(x int) int {
+	if x := 1; x < 0 {
+		return x
+	} else if y := x + 1; y < 0 {
+		return y
+	} else {
+		return x + y
+	}
+}
+```
+
+### Want
+
+```go
+func f(x int) int {
+	{
+		x := 1
+		y := x + 1
+		switch {
+		case x < 0:
+			return x
+		case y < 0:
+			return y
+		default:
+			return x + y
+		}
+	}
+}
+```
+
+## two later initializers can precede a chain without a root initializer
+
+### Input
+
+```go
+func f(n int) int {
+	if n < 0 {
+		return n
+	} else if x := 1; x < 0 {
+		return x
+	} else if y := x + 1; y < 0 {
+		return y
+	} else {
+		return x + y
+	}
+}
+```
+
+### Want
+
+```go
+func f(n int) int {
+	x := 1
+	y := x + 1
+	switch {
+	case n < 0:
+		return n
+	case x < 0:
+		return x
+	case y < 0:
+		return y
+	default:
+		return x + y
+	}
+}
+```
+
+## later initializers do not shadow named results used by a bare return
+
+### Input
+
+```go
+func f(n int) (y int) {
+	if x := n; x < 0 {
+		return
+	} else if y := x + 1; y < 0 {
+		return y
+	} else {
+		return x + y
+	}
+}
+```
+
+### Want
+
+```go
+func f(n int) (y int) {
+	switch x := n; {
+	case x < 0:
+		return
+	default:
+		switch y := x + 1; {
+		case y < 0:
+			return y
+		default:
+			return x + y
+		}
+	}
+}
+```
+
+## later shared variable reads stay conditional
+
+### Input
+
+```go
+var shared int
+
+func f(first bool, done chan struct{}) int {
+	if x := first; x {
+		<-done
+		return 0
+	} else if y := shared; y != 0 {
+		return y
+	} else {
+		return -1
+	}
+}
+```
+
+### Want
+
+```go
+var shared int
+
+func f(first bool, done chan struct{}) int {
+	switch x := first; {
+	case x:
+		<-done
+		return 0
+	default:
+		switch y := shared; {
+		case y != 0:
+			return y
+		default:
+			return -1
+		}
+	}
+}
+```
+
+## runtime string concatenation stays conditional
+
+### Input
+
+```go
+func f(s string) string {
+	if x := s; x != "" {
+		return x
+	} else if y := x + x; y != "" {
+		return y
+	} else {
+		return ""
+	}
+}
+```
+
+### Want
+
+```go
+func f(s string) string {
+	switch x := s; {
+	case x != "":
+		return x
+	default:
+		switch y := x + x; {
+		case y != "":
+			return y
+		default:
+			return ""
+		}
+	}
+}
+```
+
+## multiple pure initializers can precede a value switch
+
+### Input
+
+```go
+func f(n int) int {
+	if x := n; x == 0 {
+		return x
+	} else if y := 1; x == 1 {
+		return y
+	} else {
+		return x
+	}
+}
+```
+
+### Want
+
+```go
+func f(n int) int {
+	x := n
+	y := 1
+	switch x {
+	case 0:
+		return x
+	case 1:
+		return y
+	default:
+		return x
+	}
+}
+```
+
+## one assignment declaring multiple variables stays in the switch header
+
+### Input
+
+```go
+func f(n int) int {
+	if x, y := n + 1, n + 2; x < 0 {
+		return x
+	} else if y < 0 {
+		return y
+	} else {
+		return x + y
+	}
+}
+```
+
+### Want
+
+```go
+func f(n int) int {
+	switch x, y := n + 1, n + 2; {
+	case x < 0:
+		return x
+	case y < 0:
+		return y
+	default:
+		return x + y
+	}
+}
+```
+
+## runtime string comparisons stay conditional
+
+### Input
+
+```go
+func f(a, b string, first bool) bool {
+	if x, y := a, b; first {
+		return false
+	} else if same := x == y; same {
+		return true
+	} else {
+		return false
+	}
+}
+```
+
+### Want
+
+```go
+func f(a, b string, first bool) bool {
+	switch x, y := a, b; {
+	case first:
+		return false
+	default:
+		switch same := x == y; {
+		case same:
+			return true
+		default:
+			return false
+		}
+	}
+}
+```
+
+## address-taken initializers keep conditional allocation
+
+### Input
+
+```go
+func f(n int) *int {
+	if x := n; x > 0 {
+		return nil
+	} else if y := x + 1; y < 0 {
+		return &y
+	} else {
+		return nil
+	}
+}
+```
+
+### Want
+
+```go
+func f(n int) *int {
+	switch x := n; {
+	case x > 0:
+		return nil
+	default:
+		switch y := x + 1; {
+		case y < 0:
+			return &y
+		default:
+			return nil
+		}
+	}
+}
+```
+
+## captured initializers keep conditional allocation
+
+### Input
+
+```go
+func f(n int) func() int {
+	if x := n; x > 0 {
+		return nil
+	} else if y := x + 1; y < 0 {
+		return func() int {
+			y++
+			return y
+		}
+	} else {
+		return nil
+	}
+}
+```
+
+### Want
+
+```go
+func f(n int) func() int {
+	switch x := n; {
+	case x > 0:
+		return nil
+	default:
+		switch y := x + 1; {
+		case y < 0:
+			return func() int {
+				y++
+				return y
+			}
+		default:
+			return nil
+		}
+	}
+}
+```
+
+## method receivers keep conditional allocation
+
+### Input
+
+```go
+type Number int
+
+func (n *Number) pointer() *Number { return n }
+
+func f(n Number) *Number {
+	if x := n; x > 0 {
+		return nil
+	} else if y := x + 1; y < 0 {
+		return y.pointer()
+	} else {
+		return nil
+	}
+}
+```
+
+### Want
+
+```go
+type Number int
+
+func (n *Number) pointer() *Number { return n }
+
+func f(n Number) *Number {
+	switch x := n; {
+	case x > 0:
+		return nil
+	default:
+		switch y := x + 1; {
+		case y < 0:
+			return y.pointer()
+		default:
+			return nil
 		}
 	}
 }

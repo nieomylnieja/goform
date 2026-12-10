@@ -30,9 +30,14 @@ func (ifElseToSwitchRule) edits(s source) []edit {
 		if !conditions.canSwitch(s, stmt) {
 			return true
 		}
+		initializers := conditions.initializers(s, stmt, stack)
+		scoped := len(initializers) > 0 && conditions.initializersNeedBlock(stack, initializers)
 		edits = append(
 			edits,
-			edit{start: stmt.Pos(), end: stmt.End(), text: rewriteIfElse(s, stmt, conditions.tag(s, stmt))},
+			edit{
+				start: stmt.Pos(), end: stmt.End(),
+				text: rewriteIfElse(s, stmt, conditions.tag(s, stmt, len(initializers) > 0), initializers, scoped),
+			},
 		)
 		measureFrom = s.lineEnd(s.line(stmt.End())) + 1
 		return false
@@ -66,13 +71,32 @@ func hasOuterBreak(stmt *ast.IfStmt) bool {
 	return found
 }
 
-func rewriteIfElse(s source, stmt *ast.IfStmt, tag switchTag) string {
-	indent := s.indentation(stmt.Pos())
+func rewriteIfElse(s source, stmt *ast.IfStmt, tag switchTag, initializers []*ast.IfStmt, scoped bool) string {
+	outerIndent := s.indentation(stmt.Pos())
+	indent := outerIndent
 	newline := s.newline()
-	lineBreak := newline + indent
 	var out strings.Builder
+	if scoped {
+		indent += "\t"
+		out.WriteByte('{')
+		out.WriteString(newline)
+		out.WriteString(indent)
+	}
+	lineBreak := newline + indent
+	for _, header := range initializers {
+		assignment := header.Init.(*ast.AssignStmt)
+		end := switchExpressionEnd(s, assignment.Rhs[len(assignment.Rhs)-1], header.Cond.Pos())
+		out.Write(s.applyBetween(
+			assignment.Pos(), end,
+			s.reindentLines(assignment.Pos(), end, s.indentation(assignment.Pos()), indent),
+		))
+		out.WriteString(lineBreak)
+	}
 	out.WriteString("switch")
-	header := s.between(stmt.If+2, stmt.Cond.Pos())
+	header := []byte(" ")
+	if len(initializers) == 0 {
+		header = s.between(stmt.If+2, stmt.Cond.Pos())
+	}
 	out.Write(header)
 	if tag.value != nil {
 		if len(header) == 0 {
@@ -99,7 +123,7 @@ func rewriteIfElse(s source, stmt *ast.IfStmt, tag switchTag) string {
 		writeSwitchComments(&out, s, stmt.Body.Rbrace+1, stmt.Else.Pos(), indent)
 		switch next := stmt.Else.(type) {
 		case *ast.IfStmt:
-			if next.Init == nil {
+			if next.Init == nil || len(initializers) > 0 {
 				writeSwitchComments(&out, s, next.If+2, next.Cond.Pos(), indent)
 				stmt = next
 				continue
@@ -117,7 +141,38 @@ func rewriteIfElse(s source, stmt *ast.IfStmt, tag switchTag) string {
 	}
 	out.WriteString(lineBreak)
 	out.WriteByte('}')
+	if scoped {
+		out.WriteString(newline)
+		out.WriteString(outerIndent)
+		out.WriteByte('}')
+	}
 	return out.String()
+}
+
+func (c *switchConditionTypes) initializersNeedBlock(stack []ast.Node, initializers []*ast.IfStmt) bool {
+	block, ok := stack[len(stack)-1].(*ast.BlockStmt)
+	if !ok || len(block.List) != 1 {
+		return true
+	}
+	scope := c.info.Scopes[block]
+	// Function bodies share the scope of their parameters, receivers, and results.
+	switch function := stack[len(stack)-2].(type) {
+	case *ast.FuncDecl:
+		scope = c.info.Scopes[function.Type]
+	case *ast.FuncLit:
+		scope = c.info.Scopes[function.Type]
+	}
+	if scope == nil {
+		return true
+	}
+	for _, header := range initializers {
+		for _, lhs := range header.Init.(*ast.AssignStmt).Lhs {
+			if scope.Lookup(lhs.(*ast.Ident).Name) != nil {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 type switchConditionTypes struct {
@@ -132,8 +187,173 @@ func (c *switchConditionTypes) resolve(s source) {
 	files.AddExistingFiles(s.file)
 	c.info.Types = make(map[ast.Expr]types.TypeAndValue)
 	c.info.Uses = make(map[*ast.Ident]types.Object)
+	c.info.Defs = make(map[*ast.Ident]types.Object)
+	c.info.Scopes = make(map[ast.Node]*types.Scope)
 	config := types.Config{Error: func(error) {}}
 	_, _ = config.Check(s.tree.Name.Name, files, []*ast.File{s.tree}, &c.info)
+}
+
+func (c *switchConditionTypes) initializers(s source, stmt *ast.IfStmt, stack []ast.Node) []*ast.IfStmt {
+	var initializers []*ast.IfStmt
+	for current := stmt; current != nil; current, _ = current.Else.(*ast.IfStmt) {
+		if current.Init != nil {
+			initializers = append(initializers, current)
+		}
+	}
+	if len(initializers) < 2 {
+		return nil
+	}
+	c.resolve(s)
+	names := c.initializerNames(stmt, initializers)
+	if names == nil || switchShadowsResult(stack, names) {
+		return nil
+	}
+	for current := stmt; current != nil; current, _ = current.Else.(*ast.IfStmt) {
+		// Moving an initializer across a condition must not change its inputs or add a panic.
+		if !c.pureSwitchExpression(current.Cond, nil) || len(s.commentsBetween(current.If+2, current.Body.Lbrace)) > 0 {
+			return nil
+		}
+	}
+	if !c.canMoveInitializerNames(stmt, names) {
+		return nil
+	}
+	return initializers
+}
+
+func (c *switchConditionTypes) canMoveInitializerNames(stmt *ast.IfStmt, names map[string]types.Object) bool {
+	for node := range ast.Preorder(stmt) {
+		switch node := node.(type) {
+		case *ast.Ident:
+			if names[node.Name] != nil && c.info.Defs[node] == nil && c.info.Uses[node] != names[node.Name] {
+				return false
+			}
+		case *ast.UnaryExpr:
+			if node.Op == token.AND && c.usesInitializer(node.X, names) {
+				return false
+			}
+		case *ast.FuncLit:
+			if c.usesInitializer(node.Body, names) {
+				return false
+			}
+		case *ast.SelectorExpr:
+			// A pointer-receiver method can take a variable's address implicitly.
+			if c.usesInitializer(node.X, names) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+func (c *switchConditionTypes) usesInitializer(node ast.Node, names map[string]types.Object) bool {
+	for child := range ast.Preorder(node) {
+		if name, ok := child.(*ast.Ident); ok && names[name.Name] != nil && c.info.Uses[name] == names[name.Name] {
+			return true
+		}
+	}
+	return false
+}
+
+func (c *switchConditionTypes) initializerNames(stmt *ast.IfStmt, initializers []*ast.IfStmt) map[string]types.Object {
+	names := make(map[string]types.Object)
+	variables := make(map[types.Object]bool)
+	for _, header := range initializers {
+		assignment, ok := header.Init.(*ast.AssignStmt)
+		if !ok || assignment.Tok != token.DEFINE {
+			return nil
+		}
+		for _, lhs := range assignment.Lhs {
+			name, ok := lhs.(*ast.Ident)
+			if !ok || name.Name == "_" || c.info.Defs[name] == nil || names[name.Name] != nil {
+				return nil
+			}
+			names[name.Name] = c.info.Defs[name]
+		}
+		allowed := variables
+		if header == stmt {
+			allowed = nil
+		}
+		for _, rhs := range assignment.Rhs {
+			if !c.pureSwitchExpression(rhs, allowed) {
+				return nil
+			}
+		}
+		for _, lhs := range assignment.Lhs {
+			variables[c.info.Defs[lhs.(*ast.Ident)]] = true
+		}
+	}
+	return names
+}
+
+func switchShadowsResult(stack []ast.Node, names map[string]types.Object) bool {
+	var function *ast.FuncType
+	for i := len(stack) - 1; i >= 0 && function == nil; i-- {
+		switch node := stack[i].(type) {
+		case *ast.FuncDecl:
+			function = node.Type
+		case *ast.FuncLit:
+			function = node.Type
+		}
+	}
+	if function == nil || function.Results == nil {
+		return false
+	}
+	for _, field := range function.Results.List {
+		for _, name := range field.Names {
+			if names[name.Name] != nil {
+				// A bare return uses result names without an identifier in the AST.
+				return true
+			}
+		}
+	}
+	return false
+}
+
+func (c *switchConditionTypes) pureSwitchExpression(expr ast.Expr, variables map[types.Object]bool) bool {
+	typ := c.info.TypeOf(expr)
+	if typ == nil {
+		return false
+	}
+	basic, ok := typ.Underlying().(*types.Basic)
+	if !ok || basic.Info()&(types.IsBoolean|types.IsNumeric|types.IsString) == 0 {
+		return false
+	}
+	switch expr := expr.(type) {
+	case *ast.BasicLit:
+		return true
+	case *ast.Ident:
+		switch obj := c.info.Uses[expr].(type) {
+		case *types.Var:
+			// Speculative reads of other variables can introduce a data race.
+			return variables == nil || variables[obj]
+		case *types.Const:
+			return true
+		}
+	case *ast.ParenExpr:
+		return c.pureSwitchExpression(expr.X, variables)
+	case *ast.UnaryExpr:
+		switch expr.Op {
+		case token.ADD, token.SUB, token.XOR, token.NOT:
+			return c.pureSwitchExpression(expr.X, variables)
+		default:
+			return false
+		}
+	case *ast.BinaryExpr:
+		if left := c.info.TypeOf(expr.X); left != nil {
+			if basic, ok := left.Underlying().(*types.Basic); ok &&
+				basic.Info()&types.IsString != 0 && c.info.Types[expr].Value == nil {
+				return false
+			}
+		}
+		switch expr.Op {
+		case token.ADD, token.SUB, token.MUL, token.AND, token.OR, token.XOR, token.AND_NOT,
+			token.EQL, token.NEQ, token.LSS, token.LEQ, token.GTR, token.GEQ, token.LAND, token.LOR:
+			return c.pureSwitchExpression(expr.X, variables) && c.pureSwitchExpression(expr.Y, variables)
+		default:
+			return false
+		}
+	}
+	return false
 }
 
 func (c *switchConditionTypes) canSwitch(s source, stmt *ast.IfStmt) bool {
@@ -159,7 +379,7 @@ type switchTag struct {
 	cases map[*ast.IfStmt]ast.Expr
 }
 
-func (c *switchConditionTypes) tag(s source, stmt *ast.IfStmt) switchTag {
+func (c *switchConditionTypes) tag(s source, stmt *ast.IfStmt, hoisted bool) switchTag {
 	var tag switchTag
 	var variable types.Object
 	seen := make(map[string][]types.Type)
@@ -203,7 +423,7 @@ func (c *switchConditionTypes) tag(s source, stmt *ast.IfStmt) switchTag {
 		seen[caseKey] = append(seen[caseKey], caseType)
 		tag.cases[stmt] = value
 		next, ok := stmt.Else.(*ast.IfStmt)
-		if !ok || next.Init != nil {
+		if !ok || (next.Init != nil && !hoisted) {
 			return tag
 		}
 		stmt = next
