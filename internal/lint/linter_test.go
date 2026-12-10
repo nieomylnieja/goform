@@ -13,3 +13,7 @@ func TestAssertCheck(t *testing.T) {
 func TestNamedReturns(t *testing.T) {
 	analysistest.Run(t, analysistest.TestData(), namedReturnsAnalyzer, "namedreturns")
 }
+
+func TestValueReceiver(t *testing.T) {
+	analysistest.Run(t, analysistest.TestData(), valueReceiverAnalyzer, "valuereceiver")
+}

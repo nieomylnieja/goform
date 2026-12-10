@@ -11,9 +11,15 @@ goform is a collection of my personal and opinionated linter and formatter rules
 | Split boolean expressions       | format | Puts each operand of a multiline logical expression on its own line.                                                                           |
 | `assertcheck`                   | lint   | Flags three or more consecutive Testify assertions on fields of one struct or entries of one map. Suggests one assertion for the whole value.  |
 | `namedreturns`                  | lint   | Requires a name for each result in signatures with three or more results. Blank identifiers (`_`) do not count as names.                       |
+| `valuereceiver`                 | lint   | Prefers value receivers for empty structs whose pointer methods do not use their receiver.                                                     |
 
 The struct rule uses type information from the input file. If it cannot resolve
 a type, it splits a multiline literal when every element has an identifier key.
+
+`valuereceiver` checks structs with no fields in each analyzed package variant.
+It skips a type if any pointer method uses its receiver or has no body.
+This includes methods in generated files, but generated methods are not reported.
+The rule has no automatic fix. Mixed receiver checks belong to `recvcheck`.
 
 ## Install
 
