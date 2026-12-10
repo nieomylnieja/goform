@@ -25,3 +25,7 @@ func TestReceiverNames(t *testing.T) {
 func TestValueReceiver(t *testing.T) {
 	analysistest.Run(t, analysistest.TestData(), valueReceiverAnalyzer, "valuereceiver")
 }
+
+func TestStructReturn(t *testing.T) {
+	analysistest.Run(t, analysistest.TestData(), structReturnAnalyzer, "structreturn")
+}
