@@ -21,6 +21,26 @@ func TestSplitBooleanExpressions(t *testing.T) {
 	testFormatFixture(t, "split-boolean-expressions.md")
 }
 
+func TestIfElseToSwitch(t *testing.T) {
+	testFormatFixture(t, "if-else-to-switch.md")
+}
+
+func TestIfElseToSwitchPreservesCRLF(t *testing.T) {
+	input := "package p\r\n\r\nfunc f(value string) string {\r\n" +
+		"\tif value == `first\r\n\tsecond` {\r\n\t\treturn `first\r\n\tsecond`\r\n" +
+		"\t} else /* hello\r\n  world */ // after else\r\n\t{\r\n\t\treturn \"last\"\r\n\t}\r\n}\r\n"
+	want := "package p\r\n\r\nfunc f(value string) string {\r\n" +
+		"\tswitch {\r\n\tcase value == `first\r\n\tsecond`:\r\n\t\treturn `first\r\n\tsecond`\r\n" +
+		"\t/* hello\r\n  world */\r\n\t// after else\r\n\tdefault:\r\n\t\treturn \"last\"\r\n\t}\r\n}\r\n"
+	got, err := goform.Format([]byte(input))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != want {
+		t.Fatalf("Format output differs\nwant: %q\ngot:  %q", want, got)
+	}
+}
+
 func testFormatFixture(t *testing.T, name string) {
 	t.Helper()
 
