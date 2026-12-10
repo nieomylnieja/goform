@@ -2,70 +2,6 @@
 
 goform is a collection of my personal and opinionated linter and formatter rules.
 
-## Rules
-
-| Rule                            | Type   | Behavior                                                                                                                                       |
-|---------------------------------|--------|------------------------------------------------------------------------------------------------------------------------------------------------|
-| `wrapFunctions`                 | format | Uses a 120-column limit and puts each wrapped argument, parameter, or result on its own line.                                                  |
-| `splitStructLiterals`           | format | Puts each field of a multiline struct literal on its own line and preserves single-line literals at any width.                                 |
-| `splitBooleanExpressions`       | format | Puts each operand of a multiline logical expression on its own line.                                                                           |
-| `ifElseToSwitch`                | format | Uses value switches for constant comparisons. Moves safe multiple initializers before a single switch.                                         |
-| `assertCheck`                   | lint   | Flags three or more consecutive Testify assertions on fields of one struct or entries of one map. Suggests one assertion for the whole value.  |
-| `fixtureData`                   | lint   | Flags inline constant strings in test files at 10 lines or 1024 bytes. Suggests reading or embedding a file from `testdata`.                   |
-| `namedReturns`                  | lint   | Requires a name for each result in signatures with three or more results. Blank identifiers (`_`) do not count as names.                       |
-| `receiverNames`                 | lint   | Requires one- or two-letter lowercase receiver names derived from the type's CamelCase words.                                                  |
-| `valueReceiver`                 | lint   | Prefers value receivers for small structs whose methods only read their fields.                                                                |
-
-`splitStructLiterals` uses type information from the input file. If it cannot resolve
-a type, it splits a multiline literal when every element has an identifier key.
-
-`ifElseToSwitch` preserves condition order and initializer scope. With multiple
-initializers, it moves pure scalar declarations before one switch when names
-and evaluation remain safe. Later initializers can read only constants or
-earlier declarations in the chain. It adds a block when needed to preserve scope.
-A single initializer stays in its switch header. Other `else if` initializers
-stay nested under `default`. Calls, division, shifts, header comments, runtime
-string operations, named result shadowing, and address or closure uses of the
-declared variables prevent moving declarations. Method calls on those variables
-also prevent moving declarations because they can take an address implicitly.
-It leaves chains unchanged when a new switch
-would change an unlabeled `break` target.
-Standalone `if` statements stay unchanged.
-Equality chains such as `n == 1`, `n == 0`, and `n == 3` become `switch n` with
-`case 1`, `case 0`, and `case 3`. The rule keeps an expressionless switch for
-calls, different variables, comments within comparisons, unresolved variable
-types, or duplicate cases. Other conditions appear unchanged in each `case`.
-The rule leaves chains with defined boolean conditions unchanged.
-It also leaves chains unchanged when the input
-file does not contain enough type information to check their conditions.
-Type checks use only the input file; they do not load other package files.
-
-`fixtureData` checks constant strings, including concatenations, in `_test.go`
-files. It measures decoded string contents, including whitespace, without parsing
-the data format. It ignores generated files and reports findings without changing
-files.
-
-`receiverNames` enforces a strict form of the
-[Google receiver-name guidance](https://google.github.io/styleguide/go/decisions#receiver-names).
-The first letter must start a CamelCase word in the receiver type's name.
-The optional second letter must be the following letter or the next word's
-initial. Initialisms count as one word. For `ResponseWriter`, `r`, `w`, `re`,
-`rw`, and `wr` are valid. For `API`, `a` and `ap` are valid, but `p` is not.
-The rule permits unnamed receivers, rejects `_`, and ignores generated files.
-
-`valueReceiver` checks structs up to 128 bytes on the target architecture in each
-analyzed package variant. It checks both pointer and value methods across files.
-If any method writes a field or needs the receiver's pointer, it skips the type.
-Calls between the type's own methods are allowed when all methods pass the checks.
-
-For structs with fields, the rule skips uncertain calls and writes through other
-references. Basic built-ins, type conversions, and writes to local values are
-allowed. Channel operations and iterator calls are skipped. Receiver aliases and
-captured receivers also prevent findings. The rule skips locks, imported struct
-fields, and nonempty generic structs. Generated methods affect the decision but
-are not reported. The rule has no automatic fix. Mixed receiver checks belong to
-`recvcheck`.
-
 ## Install
 
 ```sh
@@ -101,20 +37,17 @@ Pass Go package patterns to check other packages.
 goform lint ./...
 ```
 
-## Tests
+## Rules
 
-Run the unit and CLI suites in the Devbox environment:
-
-```sh
-devbox run -- just test
-```
-
-The Bats suite checks general CLI behavior. Go unit tests cover individual rules.
-Run only the CLI suite, or select tests by name:
-
-```sh
-devbox run -- just test-cli
-devbox run -- just test-cli --filter 'fmt'
-```
-
-`just test-cli` builds the binary before it runs Bats.
+| Rule                            | Type   | Behavior                                                                                                                                      |
+|---------------------------------|--------|-----------------------------------------------------------------------------------------------------------------------------------------------|
+| `wrapFunctions`                 | format | Uses a 120-column limit and puts each wrapped argument, parameter, or result on its own line.                                                 |
+| `splitStructLiterals`           | format | Puts each field of a multiline struct literal on its own line and preserves single-line literals at any width.                                |
+| `splitBooleanExpressions`       | format | Puts each operand of a multiline logical expression on its own line.                                                                          |
+| `ifElseToSwitch`                | format | Uses value switches for constant comparisons. Moves safe multiple initializers before a single switch.                                        |
+| `assertCheck`                   | lint   | Flags three or more consecutive Testify assertions on fields of one struct or entries of one map. Suggests one assertion for the whole value. |
+| `fixtureData`                   | lint   | Flags inline constant strings in test files at 10 lines or 1024 bytes. Suggests reading or embedding a file from `testdata`.                  |
+| `namedReturns`                  | lint   | Requires a name for each result in signatures with three or more results. Blank identifiers (`_`) do not count as names.                      |
+| `receiverNames`                 | lint   | Requires one- or two-letter lowercase receiver names derived from the type's CamelCase words.                                                 |
+| `structReturn`                  | lint   | Flags functions that return structs with three or more fields by value. Exempts methods that return their receiver's struct type.             |
+| `valueReceiver`                 | lint   | Prefers value receivers for small structs whose methods only read their fields.                                                               |

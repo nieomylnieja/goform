@@ -64,7 +64,6 @@ Update its rule table when adding a rule or changing its contract.
 
 Use [justfile](justfile) for formatting, test, and check recipes.
 [devbox.json](devbox.json) defines the development tools.
-Read [README.md](README.md#tests) for Devbox test commands and CLI test filtering.
 The combined test target runs both Go and Bats suites.
 The CLI target builds the binary before running Bats.
 Run the affected Go package tests first, then both suites for rule changes.

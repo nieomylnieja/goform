@@ -201,7 +201,7 @@ $(<"${TESTDATA}/fmt-help.txt")" ]
     prepare_lint_module
 
     local name
-    for name in assertCheck fixtureData namedReturns receiverNames valueReceiver; do
+    for name in assertCheck fixtureData namedReturns receiverNames structReturn valueReceiver; do
         run_cli lint "-${name}" .
 
         [ "${status}" -eq 0 ]
@@ -231,6 +231,29 @@ $(<"${TESTDATA}/fmt-help.txt")" ]
     [ "${output}" = "" ]
     # The Go package loader supplies toolchain-specific syntax diagnostics.
     [[ "${stderr}" == *'/nested/broken_test.go:'* ]]
+}
+
+@test "lint enables structReturn by default and supports selecting or disabling it" {
+    prepare_lint_module
+    printf 'package example\n\ntype result struct { A, B, C int }\nfunc newResult() result { return result{} }\n' >example.go
+
+    run_cli lint
+
+    [ "${status}" -eq 3 ]
+    [ "${output}" = "" ]
+    [[ "${stderr}" == "${BATS_TEST_TMPDIR}/example.go:"* ]]
+
+    run_cli lint -structReturn .
+
+    [ "${status}" -eq 3 ]
+    [ "${output}" = "" ]
+    [[ "${stderr}" == "${BATS_TEST_TMPDIR}/example.go:"* ]]
+
+    run_cli lint -structReturn=false .
+
+    [ "${status}" -eq 0 ]
+    [ "${output}" = "" ]
+    [ "${stderr}" = "" ]
 }
 
 run_cli() {

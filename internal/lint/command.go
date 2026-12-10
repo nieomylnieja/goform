@@ -21,6 +21,7 @@ func RunCommand(args []string) {
 		fixtureData,
 		namedReturns,
 		receiverNames,
+		structReturn,
 		valueReceiver,
 	)
 }
