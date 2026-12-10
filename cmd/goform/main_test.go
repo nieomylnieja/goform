@@ -179,6 +179,17 @@ func TestLintCommand(t *testing.T) {
 			t.Errorf("lint printed output with assertcheck disabled\nstdout: %s\nstderr: %s", stdout, stderr)
 		}
 	})
+
+	t.Run("named returns analyzer is registered", func(t *testing.T) {
+		stdout, stderr := runGoform(t, bin, dir, nil, 3, "lint", "namedreturns")
+		if stdout != "" {
+			t.Errorf("stdout = %q, want empty output", stdout)
+		}
+		if !strings.Contains(stderr, "namedreturns.go:") ||
+			!strings.Contains(stderr, "signatures with three or more results must name each result") {
+			t.Errorf("stderr = %q, want a namedreturns diagnostic", stderr)
+		}
+	})
 }
 
 func buildGoform(t *testing.T) string {

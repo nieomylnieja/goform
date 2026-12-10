@@ -10,6 +10,7 @@ goform is a collection of my personal and opinionated linter and formatter rules
 | Split multiline struct literals | format | Puts each field of a multiline struct literal on its own line and preserves single-line literals at any width.                                 |
 | Split boolean expressions       | format | Puts each operand of a multiline logical expression on its own line.                                                                           |
 | `assertcheck`                   | lint   | Flags three or more consecutive Testify assertions on fields of one struct or entries of one map. Suggests one assertion for the whole value.  |
+| `namedreturns`                  | lint   | Requires a name for each result in signatures with three or more results. Blank identifiers (`_`) do not count as names.                       |
 
 The struct rule uses type information from the input file. If it cannot resolve
 a type, it splits a multiline literal when every element has an identifier key.
