@@ -1,6 +1,6 @@
 package fixturedata_test
 
-// want +1 "move large inline JSON test data"
+// want +1 "move large inline test data"
 var external = `[
 1,
 2,
