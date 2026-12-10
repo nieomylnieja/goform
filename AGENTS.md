@@ -1,0 +1,54 @@
+# Agent guide
+
+Before changing rule behavior, read [README.md](README.md#rules).
+Update its rule table when adding a rule or changing its contract.
+
+## Formatting rules
+
+- Add each rule in `internal/format/<rule_name>.go` as an unexported
+  `<name>Rule` type with an `edits(source) []edit` method.
+  Register it in the rule list in [format.go](internal/format/format.go).
+- Return nonoverlapping edits against the current source positions.
+  Return no edits when the source already satisfies the rule.
+  `Format` applies the first rule with edits, reparses, and repeats.
+  Keep rules convergent and check interactions with existing rules.
+- Reuse [source.go](internal/format/source.go) and
+  [list.go](internal/format/list.go) for source ranges, indentation, and lists.
+  Preserve comments, directives, raw string contents, and newline style.
+  Use type information when syntax alone cannot distinguish constructs.
+
+## Lint rules
+
+- Define each rule in `internal/lint/<rule_name>.go` as an `analysis.Analyzer`.
+  Register it with `multichecker.Main` in
+  [command.go](internal/lint/command.go).
+- Use `pass.TypesInfo` to identify symbols and types rather than matching
+  identifier spelling. Report findings through `pass.Report` or `pass.Reportf`.
+  Use [assertcheck.go](internal/lint/assertcheck.go) as the existing example.
+
+## Tests
+
+- Test formatting through `Format` with the fixture helper in
+  [format_test.go](internal/format/format_test.go).
+  Add cases to the owning Markdown fixture in `internal/format/testdata/`.
+  For a new rule, add a fixture and a test that calls `testFormatFixture`.
+- Each fixture case has a `##` heading, then `### Input` and `### Want`
+  sections with fenced `go` blocks. Omit the package declaration because the
+  helper adds `package p`. Preserve exact whitespace in expected output.
+  The helper checks output equality and idempotence through the full pipeline.
+- Cover inputs that trigger the rule and similar inputs that must remain
+  unchanged. Include relevant boundaries, comments, nesting, and rule interactions.
+- Test analyzers with `analysistest.Run`, as in
+  [linter_test.go](internal/lint/linter_test.go).
+  Put fixtures under `internal/lint/testdata/src/` and mark expected diagnostics
+  with `// want "regexp"`. Include cases without diagnostics.
+  Extend the local Testify stubs when a fixture needs another API signature.
+- For command behavior, extend [main_test.go](cmd/goform/main_test.go).
+  Its helpers build and run the binary to check exit status, output, and files.
+
+## Verification
+
+Use [justfile](justfile) for formatting, test, and check recipes.
+[devbox.json](devbox.json) defines the development tools.
+Run the affected package tests first, then the full test suite for rule changes.
+Check Markdown fixtures as documentation as well as executable test data.
