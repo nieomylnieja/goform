@@ -35,7 +35,8 @@ func branches(n int) int {
 }
 
 func flags(a, b, c bool) bool {
-	return a || b &&
+	return a ||
+		b &&
 		c
 }
 

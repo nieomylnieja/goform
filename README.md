@@ -22,7 +22,7 @@ goform lint ./...
 |---------------------------------|--------|-----------------------------------------------------------------------------------------------------------------------------------------------|
 | `wrapFunctions`                 | format | Uses a 120-character limit, counts each tab as one character, and puts each wrapped argument, parameter, or result on its own line.           |
 | `splitStructLiterals`           | format | Wraps nonempty literals over 60 characters, including the type and optional `&`. Puts each multiline field on its own line.                   |
-| `splitBooleanExpressions`       | format | Splits multiline logical expressions at matching operators and preserves single-line AND groups inside OR expressions.                        |
+| `splitBooleanExpressions`       | format | Puts each operand of a multiline logical expression on its own line.                                                                          |
 | `ifElseToSwitch`                | format | Uses value switches for constant comparisons. Moves safe multiple initializers before a single switch.                                        |
 | `assertCheck`                   | lint   | Flags three or more consecutive Testify assertions on fields of one struct or entries of one map. Suggests one assertion for the whole value. |
 | `fixtureData`                   | lint   | Flags inline constant strings in test files at 10 lines or 1024 bytes. Suggests reading or embedding a file from `testdata`.                  |
