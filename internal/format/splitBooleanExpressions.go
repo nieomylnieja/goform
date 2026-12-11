@@ -22,7 +22,11 @@ func (splitBooleanExpressions) edits(s source) []editGroup {
 		if len(changes) == 0 {
 			return true
 		}
-		groups = append(groups, editGroup{start: expr.Pos(), end: expr.End(), edits: changes})
+		groups = append(groups, editGroup{
+			start: expr.Pos(),
+			end:   expr.End(),
+			edits: changes,
+		})
 		return true
 	})
 	return groups
@@ -53,7 +57,11 @@ func splitBooleanExpression(s source, expr *ast.BinaryExpr) []edit {
 		spaces := len(gap) - len(bytes.TrimLeft(gap, " \t"))
 		edits = append(
 			edits,
-			edit{start: operand.operatorEnd, end: operand.operatorEnd + token.Pos(spaces), text: lineBreak},
+			edit{
+				start: operand.operatorEnd,
+				end:   operand.operatorEnd + token.Pos(spaces),
+				text:  lineBreak,
+			},
 		)
 		edits = append(edits, s.reindentLines(start, operand.expr.End(), s.indentation(start), indent)...)
 	}

@@ -42,7 +42,10 @@ func runValueReceiver(pass *analysis.Pass) (any, error) {
 				continue
 			}
 			if pointer && !generated {
-				methods = append(methods, valueReceiverMethod{declaration: method, receiverType: named})
+				methods = append(methods, valueReceiverMethod{
+					declaration:  method,
+					receiverType: named,
+				})
 			}
 		}
 	}
@@ -207,7 +210,9 @@ func receiverWritesLocalValue(pass *analysis.Pass, method *ast.FuncDecl, expr as
 				return true
 			}
 			variable, ok := pass.TypesInfo.ObjectOf(node).(*types.Var)
-			return ok && variable.Pos() >= method.Pos() && variable.Pos() < method.End() &&
+			return ok &&
+				variable.Pos() >= method.Pos() &&
+				variable.Pos() < method.End() &&
 				(!indirect || receiverValueIsDetached(variable.Type()))
 		default:
 			return false

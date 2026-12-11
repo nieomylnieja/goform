@@ -124,10 +124,11 @@ func formatInput(name string, write bool, ranges []gitdiff.Range) error {
 
 	var src []byte
 	var err error
-	if name == "" || name == "-" {
+	switch name {
+	case "", "-":
 		name = "<stdin>"
 		src, err = io.ReadAll(os.Stdin)
-	} else {
+	default:
 		// #nosec G304 -- The caller supplies the path to the input file.
 		src, err = os.ReadFile(name)
 	}

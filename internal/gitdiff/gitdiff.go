@@ -44,10 +44,26 @@ func Since(ref string) (Lines, error) {
 	if err != nil {
 		return nil, fmt.Errorf("find merge base of HEAD and %q: %w", ref, err)
 	}
-	patch, err := git(ctx, dir, "-c", "core.quotePath=true", "diff", "--no-ext-diff", "--no-textconv",
-		"--no-color", "--no-relative", "--text", "--find-renames", "--unified=0", "--inter-hunk-context=0",
-		"--src-prefix=a/", "--dst-prefix=b/",
-		strings.TrimSpace(string(base)), "--", "*.go")
+	patch, err := git(
+		ctx,
+		dir,
+		"-c",
+		"core.quotePath=true",
+		"diff",
+		"--no-ext-diff",
+		"--no-textconv",
+		"--no-color",
+		"--no-relative",
+		"--text",
+		"--find-renames",
+		"--unified=0",
+		"--inter-hunk-context=0",
+		"--src-prefix=a/",
+		"--dst-prefix=b/",
+		strings.TrimSpace(string(base)),
+		"--",
+		"*.go",
+	)
 	if err != nil {
 		return nil, err
 	}
@@ -87,12 +103,12 @@ func Since(ref string) (Lines, error) {
 
 // Contains reports whether a physical source position is on a changed line.
 // The path must be absolute and must not reflect //line directives.
-func (lines Lines) Contains(path string, line int) bool {
+func (l Lines) Contains(path string, line int) bool {
 	path, err := SourcePath(path)
 	if err != nil {
 		return false
 	}
-	for _, r := range lines[path] {
+	for _, r := range l[path] {
 		if r.Start <= line && line <= r.End {
 			return true
 		}

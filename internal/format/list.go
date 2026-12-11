@@ -17,32 +17,39 @@ type listItem struct {
 	sharedType ast.Expr
 }
 
-func (list delimitedList) wrap(s source) []edit {
-	if len(list.items) == 0 {
+func (dl delimitedList) wrap(s source) []edit {
+	if len(dl.items) == 0 {
 		return nil
 	}
-	indent := s.indentation(list.open)
+	indent := s.indentation(dl.open)
 	itemIndent := indent + "\t"
 	newline := s.newline()
 	var edits, alignment []edit
-	previous := list.open
-	for i, item := range list.items {
+	previous := dl.open
+	for i, item := range dl.items {
 		oldIndent := s.indentation(item.start)
-		if s.line(previous) == s.line(item.start) {
+		switch {
+		case s.line(previous) == s.line(item.start):
 			pos := item.start
 			if i == 0 {
-				pos = list.open + 1
+				pos = dl.open + 1
 			} else if comma := s.commaEnd(previous, item.start); comma.IsValid() {
 				pos = comma
 			}
 			gap := s.between(pos, item.start)
 			spaces := len(gap) - len(bytes.TrimLeft(gap, " \t"))
-			edits = append(edits, edit{start: pos, end: pos + token.Pos(spaces), text: newline + itemIndent})
+			edits = append(edits, edit{
+				start: pos,
+				end:   pos + token.Pos(spaces),
+				text:  newline + itemIndent,
+			})
 			edits = append(edits, s.reindentLines(item.start, item.end, oldIndent, itemIndent)...)
-		} else if start := s.file.LineStart(s.line(item.start)); oldIndent != itemIndent &&
-			start+token.Pos(len(oldIndent)) == item.start {
-			alignment = append(alignment, edit{start: start, end: item.start, text: itemIndent})
-			alignment = append(alignment, s.reindentLines(item.start, item.end, oldIndent, itemIndent)...)
+		default:
+			if start := s.file.LineStart(s.line(item.start)); oldIndent != itemIndent &&
+				start+token.Pos(len(oldIndent)) == item.start {
+				alignment = append(alignment, edit{start: start, end: item.start, text: itemIndent})
+				alignment = append(alignment, s.reindentLines(item.start, item.end, oldIndent, itemIndent)...)
+			}
 		}
 		if item.sharedType != nil {
 			typ := copyType(s, item.sharedType, itemIndent)
@@ -50,14 +57,14 @@ func (list delimitedList) wrap(s source) []edit {
 		}
 		previous = item.end
 	}
-	if s.line(previous) == s.line(list.close) {
-		if !s.commaEnd(previous, list.close).IsValid() {
+	if s.line(previous) == s.line(dl.close) {
+		if !s.commaEnd(previous, dl.close).IsValid() {
 			edits = append(edits, edit{start: previous, end: previous, text: ","})
 		}
-		gap := s.between(previous, list.close)
+		gap := s.between(previous, dl.close)
 		spaces := len(gap) - len(bytes.TrimRight(gap, " \t"))
-		start := list.close - token.Pos(spaces)
-		edits = append(edits, edit{start: start, end: list.close, text: newline + indent})
+		start := dl.close - token.Pos(spaces)
+		edits = append(edits, edit{start: start, end: dl.close, text: newline + indent})
 	}
 	if len(edits) == 0 {
 		return nil

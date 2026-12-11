@@ -30,7 +30,11 @@ func (splitStructLiterals) edits(s source) []editGroup {
 				utf8.RuneCount(s.between(start, lit.End())) <= structLiteralLimit) {
 			return true
 		}
-		list := delimitedList{open: lit.Lbrace, close: lit.Rbrace, items: make([]listItem, len(lit.Elts))}
+		list := delimitedList{
+			open:  lit.Lbrace,
+			close: lit.Rbrace,
+			items: make([]listItem, len(lit.Elts)),
+		}
 		for i, elt := range lit.Elts {
 			list.items[i] = listItem{start: elt.Pos(), end: elt.End()}
 		}

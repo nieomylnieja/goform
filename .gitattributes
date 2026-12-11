@@ -1,0 +1,2 @@
+internal/format/testdata/ifElseToSwitch-crlf-*.go.txt -text
+internal/format/testdata/returnIfsToSwitch-crlf-*.go.txt -text

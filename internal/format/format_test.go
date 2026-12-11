@@ -47,39 +47,41 @@ func TestReturnIfsToSwitch(t *testing.T) {
 }
 
 func TestReturnIfsToSwitchPreservesCRLF(t *testing.T) {
-	input := "package p\r\n\r\nfunc f(n string) string {\r\n" +
-		"\tif n == `first\r\n\tsecond` {\r\n\t\treturn `first\r\n\tsecond`\r\n\t}\r\n" +
-		"\t// Next guard.\r\n\tif n == \"other\" { return n }\r\n\tif n == \"last\" { return n }\r\n" +
-		"\treturn \"\"\r\n}\r\n"
-	want := "package p\r\n\r\nfunc f(n string) string {\r\n" +
-		"\tswitch n {\r\n\tcase `first\r\n\tsecond`:\r\n\t\treturn `first\r\n\tsecond`\r\n" +
-		"\t// Next guard.\r\n\tcase \"other\":\r\n\t\treturn n\r\n\tcase \"last\":\r\n\t\treturn n\r\n" +
-		"\t}\r\n\treturn \"\"\r\n}\r\n"
-	got, err := goform.Format([]byte(input))
+	input, err := os.ReadFile("testdata/returnIfsToSwitch-crlf-input.go.txt")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(got) != want {
+	want, err := os.ReadFile("testdata/returnIfsToSwitch-crlf-want.go.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := goform.Format(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != string(want) {
 		t.Fatalf("Format output differs\nwant: %q\ngot:  %q", want, got)
 	}
 	again, err := goform.Format(got)
-	if err != nil || string(again) != want {
+	if err != nil || string(again) != string(want) {
 		t.Fatalf("second pass differs\nwant: %q\ngot:  %q\nerror: %v", want, again, err)
 	}
 }
 
 func TestIfElseToSwitchPreservesCRLF(t *testing.T) {
-	input := "package p\r\n\r\nfunc f(value string) string {\r\n" +
-		"\tif value == `first\r\n\tsecond` {\r\n\t\treturn `first\r\n\tsecond`\r\n" +
-		"\t} else /* hello\r\n  world */ // after else\r\n\t{\r\n\t\treturn \"last\"\r\n\t}\r\n}\r\n"
-	want := "package p\r\n\r\nfunc f(value string) string {\r\n" +
-		"\tswitch value {\r\n\tcase `first\r\n\tsecond`:\r\n\t\treturn `first\r\n\tsecond`\r\n" +
-		"\t/* hello\r\n  world */\r\n\t// after else\r\n\tdefault:\r\n\t\treturn \"last\"\r\n\t}\r\n}\r\n"
-	got, err := goform.Format([]byte(input))
+	input, err := os.ReadFile("testdata/ifElseToSwitch-crlf-input.go.txt")
 	if err != nil {
 		t.Fatal(err)
 	}
-	if string(got) != want {
+	want, err := os.ReadFile("testdata/ifElseToSwitch-crlf-want.go.txt")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, err := goform.Format(input)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != string(want) {
 		t.Fatalf("Format output differs\nwant: %q\ngot:  %q", want, got)
 	}
 }

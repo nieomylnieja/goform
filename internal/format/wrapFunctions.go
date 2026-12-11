@@ -4,52 +4,60 @@ import "go/ast"
 
 type wrapFunctions struct{}
 
-func (r wrapFunctions) edits(s source) []editGroup {
+func (wf wrapFunctions) edits(s source) []editGroup {
 	var groups []editGroup
 	ast.PreorderStack(s.tree, nil, func(node ast.Node, stack []ast.Node) bool {
 		var changes []edit
 		switch n := node.(type) {
 		case *ast.FuncDecl:
-			changes = r.wrapSignature(s, n.Type)
+			changes = wf.wrapSignature(s, n.Type)
 		case *ast.FuncLit:
-			changes = r.wrapSignature(s, n.Type)
+			changes = wf.wrapSignature(s, n.Type)
 		case *ast.FuncType:
 			switch stack[len(stack)-1].(type) {
 			case *ast.FuncDecl, *ast.FuncLit:
 				return true
 			}
-			changes = r.wrapSignature(s, n)
+			changes = wf.wrapSignature(s, n)
 		case *ast.CallExpr:
-			args := r.callArguments(n)
-			if r.hasLineBreaks(s, args) {
+			args := wf.callArguments(n)
+			if wf.hasLineBreaks(s, args) {
 				changes = args.wrap(s)
 			}
 		}
 		if len(changes) == 0 {
 			return true
 		}
-		groups = append(groups, editGroup{start: node.Pos(), end: node.End(), edits: changes})
+		groups = append(groups, editGroup{
+			start: node.Pos(),
+			end:   node.End(),
+			edits: changes,
+		})
 		return true
 	})
 	return groups
 }
 
-func (r wrapFunctions) wrapSignature(s source, sig *ast.FuncType) []edit {
-	params := r.signatureFields(sig.Params)
-	results := r.signatureFields(sig.Results)
-	if r.hasLineBreaks(s, params) {
+func (wf wrapFunctions) wrapSignature(s source, sig *ast.FuncType) []edit {
+	params := wf.signatureFields(sig.Params)
+	results := wf.signatureFields(sig.Results)
+	if wf.hasLineBreaks(s, params) {
 		if edits := params.wrap(s); len(edits) > 0 {
 			return edits
 		}
 	}
-	if r.hasLineBreaks(s, results) {
+	if wf.hasLineBreaks(s, results) {
 		return results.wrap(s)
 	}
 	return nil
 }
 
-func (wrapFunctions) callArguments(call *ast.CallExpr) delimitedList {
-	list := delimitedList{open: call.Lparen, close: call.Rparen, items: make([]listItem, len(call.Args))}
+func (wrapFunctions) callArguments(call *ast.CallExpr) *delimitedList {
+	list := &delimitedList{
+		open:  call.Lparen,
+		close: call.Rparen,
+		items: make([]listItem, len(call.Args)),
+	}
 	for i, arg := range call.Args {
 		list.items[i] = listItem{start: arg.Pos(), end: arg.End()}
 	}
@@ -59,17 +67,26 @@ func (wrapFunctions) callArguments(call *ast.CallExpr) delimitedList {
 	return list
 }
 
-func (wrapFunctions) signatureFields(fields *ast.FieldList) delimitedList {
+func (wrapFunctions) signatureFields(fields *ast.FieldList) *delimitedList {
 	if fields == nil || !fields.Opening.IsValid() {
-		return delimitedList{}
+		return &delimitedList{}
 	}
-	list := delimitedList{open: fields.Opening, close: fields.Closing, items: make([]listItem, 0, fields.NumFields())}
+	list := &delimitedList{
+		open:  fields.Opening,
+		close: fields.Closing,
+		items: make([]listItem, 0, fields.NumFields()),
+	}
 	for _, field := range fields.List {
 		for i, name := range field.Names {
-			if i == len(field.Names)-1 {
+			switch {
+			case i == len(field.Names)-1:
 				list.items = append(list.items, listItem{start: name.Pos(), end: field.End()})
-			} else {
-				list.items = append(list.items, listItem{start: name.Pos(), end: name.End(), sharedType: field.Type})
+			default:
+				list.items = append(list.items, listItem{
+					start:      name.Pos(),
+					end:        name.End(),
+					sharedType: field.Type,
+				})
 			}
 		}
 		if len(field.Names) == 0 {
@@ -79,7 +96,7 @@ func (wrapFunctions) signatureFields(fields *ast.FieldList) delimitedList {
 	return list
 }
 
-func (wrapFunctions) hasLineBreaks(s source, list delimitedList) bool {
+func (wrapFunctions) hasLineBreaks(s source, list *delimitedList) bool {
 	if len(list.items) == 0 {
 		return false
 	}

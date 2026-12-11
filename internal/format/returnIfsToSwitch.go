@@ -33,8 +33,13 @@ func (returnIfsToSwitch) edits(s source) []editGroup {
 					start, end := run[0].Pos(), run[len(run)-1].End()
 					tag := conditions.returnTag(s, run)
 					groups = append(groups, editGroup{
-						start: start, end: end,
-						edits: []edit{{start: start, end: end, text: rewriteReturnIfs(s, run, tag)}},
+						start: start,
+						end:   end,
+						edits: []edit{{
+							start: start,
+							end:   end,
+							text:  rewriteReturnIfs(s, run, tag),
+						}},
 					})
 				}
 				run = nil
@@ -91,7 +96,8 @@ func (c *switchConditionTypes) returnCondition(s source, expr ast.Expr) bool {
 		return expr.Op == token.NOT && c.returnCondition(s, expr.X)
 	case *ast.BinaryExpr:
 		return (expr.Op == token.LAND || expr.Op == token.LOR) &&
-			c.returnCondition(s, expr.X) && c.returnCondition(s, expr.Y)
+			c.returnCondition(s, expr.X) &&
+			c.returnCondition(s, expr.Y)
 	case *ast.CallExpr:
 		selector, ok := ast.Unparen(expr.Fun).(*ast.SelectorExpr)
 		if !ok {
@@ -109,8 +115,9 @@ func (c *switchConditionTypes) returnCondition(s source, expr ast.Expr) bool {
 		if !ok {
 			return false
 		}
-		signature := function.Type().(*types.Signature)
-		return signature.TypeParams().Len() == 0 && signature.Results().Len() == 1 &&
+		signature := function.Signature()
+		return signature.TypeParams().Len() == 0 &&
+			signature.Results().Len() == 1 &&
 			types.Identical(signature.Results().At(0).Type(), types.Typ[types.Bool])
 	default:
 		// A sibling file can shadow bool, true, or false and invalidate file-only type inference.

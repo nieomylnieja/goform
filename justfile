@@ -67,7 +67,7 @@ test-coverage:
     go tool cover -html=coverage.out
 
 # Run all checks
-check: check-vet check-lint check-spell check-trailing check-markdown check-generate check-vulnerabilities
+check: check-vet check-lint check-goform check-spell check-trailing check-markdown check-generate check-vulnerabilities
 
 # Run 'go vet' on the whole project
 check-vet:
@@ -78,6 +78,11 @@ check-vet:
 check-lint:
     @{{ print_step }} "Running golangci-lint"
     golangci-lint run
+
+# Run goform's own lint rules
+check-goform: build
+    @{{ print_step }} "Running goform lint"
+    {{ bin_dir }}/{{ app_name }} lint ./...
 
 # Check spelling, rules are defined in cspell.json
 check-spell:
@@ -116,8 +121,19 @@ generate-go:
 format: format-go format-just
 
 # Format Go files
-format-go:
-    @{{ print_step }} "Formatting Go files"
+format-go: build
+    #!/usr/bin/env bash
+    set -euo pipefail
+    {{ print_step }} "Formatting Go files"
+    golangci-lint fmt
+    # Preserve intentional rule and CLI fixtures in testdata.
+    git ls-files -z --cached --others --exclude-standard -- '*.go' ':(exclude,glob)**/testdata/**' |
+        while IFS= read -r -d '' file; do
+            if [[ -f "$file" ]]; then
+                {{ bin_dir }}/{{ app_name }} fmt -w -- "$file"
+            fi
+        done
+    # Normalize whitespace introduced by goform.
     golangci-lint fmt
 
 # Format justfile
