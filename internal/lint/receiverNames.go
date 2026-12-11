@@ -39,7 +39,8 @@ func runReceiverNames(pass *analysis.Pass) (any, error) {
 						End: name.End(),
 						Message: fmt.Sprintf(
 							"receiver name %q must be a one- or two-letter lowercase abbreviation of %s",
-							name.Name, typeName,
+							name.Name,
+							typeName,
 						),
 					})
 				}

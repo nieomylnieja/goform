@@ -59,7 +59,8 @@ func checkStructReturns(pass *analysis.Pass, fn *ast.FuncType, receiver *types.V
 			Pos: result.Type.Pos(),
 			End: result.Type.End(),
 			Message: fmt.Sprintf(
-				"consider returning a pointer instead of a struct value with %d fields", structure.NumFields(),
+				"consider returning a pointer instead of a struct value with %d fields",
+				structure.NumFields(),
 			),
 		})
 	}

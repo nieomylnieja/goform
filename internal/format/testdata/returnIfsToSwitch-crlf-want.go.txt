@@ -1,0 +1,16 @@
+package p
+
+func f(n string) string {
+	switch n {
+	case `first
+	second`:
+		return `first
+	second`
+	// Next guard.
+	case "other":
+		return n
+	case "last":
+		return n
+	}
+	return ""
+}

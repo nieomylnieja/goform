@@ -83,7 +83,11 @@ func (s source) reindentLines(start, end token.Pos, oldIndent, indent string) []
 			// A column-one comment may be a directive.
 			if (tok != token.COMMENT || first != lineStart) &&
 				bytes.HasPrefix(s.between(lineStart, first), []byte(oldIndent)) {
-				edits = append(edits, edit{start: lineStart, end: lineStart + token.Pos(len(oldIndent)), text: indent})
+				edits = append(edits, edit{
+					start: lineStart,
+					end:   lineStart + token.Pos(len(oldIndent)),
+					text:  indent,
+				})
 			}
 		}
 		// A line inside a raw string or a block comment is part of the token.

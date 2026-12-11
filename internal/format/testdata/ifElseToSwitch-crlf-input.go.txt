@@ -1,0 +1,13 @@
+package p
+
+func f(value string) string {
+	if value == `first
+	second` {
+		return `first
+	second`
+	} else /* hello
+  world */ // after else
+	{
+		return "last"
+	}
+}

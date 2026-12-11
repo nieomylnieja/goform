@@ -29,11 +29,13 @@ func (ifElseToSwitch) edits(s source) []editGroup {
 		initializers := conditions.initializers(s, stmt, stack)
 		scoped := len(initializers) > 0 && conditions.initializersNeedBlock(stack, initializers)
 		groups = append(groups, editGroup{
-			start: stmt.Pos(), end: stmt.End(),
+			start: stmt.Pos(),
+			end:   stmt.End(),
 			edits: []edit{
 				{
-					start: stmt.Pos(), end: stmt.End(),
-					text: rewriteIfElse(s, stmt, conditions.tag(s, stmt, len(initializers) > 0), initializers, scoped),
+					start: stmt.Pos(),
+					end:   stmt.End(),
+					text:  rewriteIfElse(s, stmt, conditions.tag(s, stmt, len(initializers) > 0), initializers, scoped),
 				},
 			},
 		})
@@ -84,7 +86,8 @@ func rewriteIfElse(s source, stmt *ast.IfStmt, tag switchTag, initializers []*as
 		assignment := header.Init.(*ast.AssignStmt)
 		end := switchExpressionEnd(s, assignment.Rhs[len(assignment.Rhs)-1], header.Cond.Pos())
 		out.Write(s.applyBetween(
-			assignment.Pos(), end,
+			assignment.Pos(),
+			end,
 			s.reindentLines(assignment.Pos(), end, s.indentation(assignment.Pos()), indent),
 		))
 		out.WriteString(lineBreak)
@@ -339,7 +342,8 @@ func (c *switchConditionTypes) pureSwitchExpression(expr ast.Expr, variables map
 	case *ast.BinaryExpr:
 		if left := c.info.TypeOf(expr.X); left != nil {
 			if basic, ok := left.Underlying().(*types.Basic); ok &&
-				basic.Info()&types.IsString != 0 && c.info.Types[expr].Value == nil {
+				basic.Info()&types.IsString != 0 &&
+				c.info.Types[expr].Value == nil {
 				return false
 			}
 		}
@@ -408,11 +412,12 @@ func (c *switchConditionTypes) tagForStatements(s source, statements []*ast.IfSt
 			return switchTag{}
 		}
 		obj := c.info.Uses[name]
-		if tag.value == nil {
+		switch {
+		case tag.value == nil:
 			tag.value = name
 			tag.cases = make(map[*ast.IfStmt]ast.Expr)
 			variable = obj
-		} else if obj != variable {
+		case obj != variable:
 			return switchTag{}
 		}
 		caseValue := c.info.Types[value]
@@ -443,8 +448,10 @@ func (c *switchConditionTypes) equalityValue(variable, value ast.Expr) (*ast.Ide
 		return nil, nil
 	}
 	obj, ok := c.info.Uses[name].(*types.Var)
-	if !ok || obj.Type().Underlying() == types.Typ[types.Invalid] ||
-		!types.Comparable(obj.Type()) || c.info.Types[value].Value == nil {
+	if !ok ||
+		obj.Type().Underlying() == types.Typ[types.Invalid] ||
+		!types.Comparable(obj.Type()) ||
+		c.info.Types[value].Value == nil {
 		return nil, nil
 	}
 	for node := range ast.Preorder(value) {
@@ -547,10 +554,11 @@ func writeSwitchComments(out *strings.Builder, s source, start, end token.Pos, i
 		last := start + token.Pos(file.Offset(scan.End()))
 		out.WriteString(s.newline())
 		if !columnOneComment(s, first) {
-			if indent == "" {
+			switch indent {
+			case "":
 				// Do not activate a directive that originally appeared after another token.
 				out.WriteByte(' ')
-			} else {
+			default:
 				out.WriteString(indent)
 			}
 		}

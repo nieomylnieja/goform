@@ -1,0 +1,15 @@
+package p
+
+func f(value string) string {
+	switch value {
+	case `first
+	second`:
+		return `first
+	second`
+	/* hello
+  world */
+	// after else
+	default:
+		return "last"
+	}
+}

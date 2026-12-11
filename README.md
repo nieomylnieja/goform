@@ -108,3 +108,12 @@ The linter still loads and analyzes complete packages, including their tests.
 It reports only findings whose starting line changed. Package-loading and
 analysis errors remain visible. Without a package pattern, `lint -since <ref>`
 checks the current package.
+
+## Development
+
+Run `just format` to apply the configured Go formatters and goform's own
+formatting rules. The goform step skips `testdata` to preserve intentional
+test inputs and expected output.
+
+Run `just check-goform` to lint all project packages, including tests, with the
+local binary. `just check` includes this check in CI.

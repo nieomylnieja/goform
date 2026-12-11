@@ -110,9 +110,10 @@ func assertionArgs(info *types.Info, statement ast.Stmt) []ast.Expr {
 	case "HTTPBodyContains", "HTTPBodyNotContains", "HTTPError", "HTTPRedirect", "HTTPStatusCode", "HTTPSuccess":
 		start = 4 // Exclude the handler and the request parameters.
 	}
-	if sig.Recv() == nil {
+	switch {
+	case sig.Recv() == nil:
 		start++ // The first argument is the test context.
-	} else if info.TypeOf(call.Fun).(*types.Signature).Params().Len() > sig.Params().Len() {
+	case info.TypeOf(call.Fun).(*types.Signature).Params().Len() > sig.Params().Len():
 		start, end = start+1, end+1 // A method expression takes the receiver as its first argument.
 	}
 	if end <= start || end > len(call.Args) {
