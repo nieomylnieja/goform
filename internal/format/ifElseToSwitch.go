@@ -174,7 +174,8 @@ func (c *switchConditionTypes) initializersNeedBlock(stack []ast.Node, initializ
 }
 
 type switchConditionTypes struct {
-	info types.Info
+	info     types.Info
+	importer types.Importer
 }
 
 func (c *switchConditionTypes) resolve(s source) {
@@ -187,7 +188,7 @@ func (c *switchConditionTypes) resolve(s source) {
 	c.info.Uses = make(map[*ast.Ident]types.Object)
 	c.info.Defs = make(map[*ast.Ident]types.Object)
 	c.info.Scopes = make(map[ast.Node]*types.Scope)
-	config := types.Config{Error: func(error) {}}
+	config := types.Config{Importer: c.importer, Error: func(error) {}}
 	_, _ = config.Check(s.tree.Name.Name, files, []*ast.File{s.tree}, &c.info)
 }
 
@@ -378,10 +379,23 @@ type switchTag struct {
 }
 
 func (c *switchConditionTypes) tag(s source, stmt *ast.IfStmt, hoisted bool) switchTag {
+	var statements []*ast.IfStmt
+	for {
+		statements = append(statements, stmt)
+		next, ok := stmt.Else.(*ast.IfStmt)
+		if !ok || (next.Init != nil && !hoisted) {
+			break
+		}
+		stmt = next
+	}
+	return c.tagForStatements(s, statements)
+}
+
+func (c *switchConditionTypes) tagForStatements(s source, statements []*ast.IfStmt) switchTag {
 	var tag switchTag
 	var variable types.Object
 	seen := make(map[string][]types.Type)
-	for {
+	for _, stmt := range statements {
 		equal, ok := ast.Unparen(stmt.Cond).(*ast.BinaryExpr)
 		if !ok || equal.Op != token.EQL || len(s.commentsBetween(stmt.Cond.Pos(), stmt.Body.Lbrace)) > 0 {
 			return switchTag{}
@@ -420,12 +434,8 @@ func (c *switchConditionTypes) tag(s source, stmt *ast.IfStmt, hoisted bool) swi
 		}
 		seen[caseKey] = append(seen[caseKey], caseType)
 		tag.cases[stmt] = value
-		next, ok := stmt.Else.(*ast.IfStmt)
-		if !ok || (next.Init != nil && !hoisted) {
-			return tag
-		}
-		stmt = next
 	}
+	return tag
 }
 
 func (c *switchConditionTypes) equalityValue(variable, value ast.Expr) (*ast.Ident, ast.Expr) {

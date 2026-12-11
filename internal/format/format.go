@@ -36,6 +36,7 @@ func formatLines(src []byte, ranges []gitdiff.Range) ([]byte, error) {
 	selected := selectLines(src, ranges)
 	rules := []formattingRule{
 		ifElseToSwitch{},
+		returnIfsToSwitch{},
 		splitStructLiterals{},
 		wrapFunctions{},
 		splitBooleanExpressions{},
