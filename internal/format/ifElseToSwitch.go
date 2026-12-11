@@ -81,6 +81,7 @@ func rewriteIfElse(s source, stmt *ast.IfStmt, tag switchTag, initializers []*as
 	}
 	lineBreak := newline + indent
 	for _, header := range initializers {
+		//nolint:revive // initializers includes only short declarations validated by initializerNames.
 		assignment := header.Init.(*ast.AssignStmt)
 		end := switchExpressionEnd(s, assignment.Rhs[len(assignment.Rhs)-1], header.Cond.Pos())
 		out.Write(s.applyBetween(
