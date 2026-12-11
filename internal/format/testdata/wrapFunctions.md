@@ -3,7 +3,7 @@
 <!-- markdownlint-configure-file { "MD013": { "code_blocks": false } } -->
 <!-- cspell:ignoreRegExp /é{111}x?/g -->
 
-## preserve logging chain below 120 characters
+## preserve the reported logging chain
 
 ### Input
 
@@ -43,7 +43,7 @@ func f() {
 }
 ```
 
-## preserve error chain below 120 characters
+## preserve the reported error chain
 
 ### Input
 
@@ -65,7 +65,31 @@ func f() {
 }
 ```
 
-## long method signature
+## preserve the error chain after golines
+
+### Input
+
+```go
+func f() {
+	if true {
+		return models.Cancellation{}, apierrors.ErrForbidden("Organization administrator access is required").
+			WithError(err)
+	}
+}
+```
+
+### Want
+
+```go
+func f() {
+	if true {
+		return models.Cancellation{}, apierrors.ErrForbidden("Organization administrator access is required").
+			WithError(err)
+	}
+}
+```
+
+## preserve a long single-line method signature
 
 ### Input
 
@@ -76,13 +100,7 @@ func (r *Repository) GetOverviewState(ctx context.Context, accountID string, liv
 ### Want
 
 ```go
-func (r *Repository) GetOverviewState(
-	ctx context.Context,
-	accountID string,
-	livemode bool,
-	organization string,
-	tierName string,
-) (models.OverviewState, error) {}
+func (r *Repository) GetOverviewState(ctx context.Context, accountID string, livemode bool, organization, tierName string) (models.OverviewState, error) {}
 ```
 
 ## packed parameters
@@ -132,7 +150,7 @@ func (r *Repository) GetOverviewState(
 ) (models.OverviewState, error) {}
 ```
 
-## move short results back inline
+## preserve multiline short results
 
 ### Input
 
@@ -146,13 +164,30 @@ func (r *Repository) GetOverviewState(ctx context.Context, accountID string, liv
 ### Want
 
 ```go
-func (r *Repository) GetOverviewState(
-	ctx context.Context,
-	accountID string,
-	livemode bool,
-	organization string,
-	tierName string,
-) (models.OverviewState, error) {}
+func (r *Repository) GetOverviewState(ctx context.Context, accountID string, livemode bool, organization, tierName string) (
+	models.OverviewState,
+	error,
+) {}
+```
+
+## packed results with shared types
+
+### Input
+
+```go
+func f(ctx context.Context) (
+first, second int, err error,
+) {}
+```
+
+### Want
+
+```go
+func f(ctx context.Context) (
+	first int,
+	second int,
+	err error,
+) {}
 ```
 
 ## already wrapped method
@@ -183,7 +218,7 @@ func (r *Repository) GetOverviewState(
 }
 ```
 
-## long grouped results after wrapping inputs
+## preserve long single-line grouped results
 
 ### Input
 
@@ -194,16 +229,10 @@ func f(ctx context.Context) (first, second somepackage.LongNameLongNameLongNameL
 ### Want
 
 ```go
-func f(
-	ctx context.Context,
-) (
-	first somepackage.LongNameLongNameLongNameLongNameLongNameLongNameLongNameLongNameLongNameLongNameLongName,
-	second somepackage.LongNameLongNameLongNameLongNameLongNameLongNameLongNameLongNameLongNameLongNameLongName,
-	err error,
-) {}
+func f(ctx context.Context) (first, second somepackage.LongNameLongNameLongNameLongNameLongNameLongNameLongNameLongNameLongNameLongNameLongName, err error) {}
 ```
 
-## long results without inputs
+## preserve long single-line results without inputs
 
 ### Input
 
@@ -214,10 +243,7 @@ func f() (somepackage.LongNameLongNameLongNameLongNameLongNameLongNameLongNameLo
 ### Want
 
 ```go
-func f() (
-	somepackage.LongNameLongNameLongNameLongNameLongNameLongNameLongNameLongNameLongNameLongNameLongName,
-	somepackage.LongNameLongNameLongNameLongNameLongNameLongNameLongNameLongNameLongNameLongNameLongName,
-) {}
+func f() (somepackage.LongNameLongNameLongNameLongNameLongNameLongNameLongNameLongNameLongNameLongNameLongName, somepackage.LongNameLongNameLongNameLongNameLongNameLongNameLongNameLongNameLongNameLongNameLongName) {}
 ```
 
 ## preserve multiline results with a comment
@@ -314,7 +340,7 @@ type Callback func(
 ) error
 ```
 
-## long function literal parameters
+## preserve long single-line function literal parameters
 
 ### Input
 
@@ -325,14 +351,29 @@ var f = func(first, second somepackage.LongNameLongNameLongNameLongNameLongNameL
 ### Want
 
 ```go
-var f = func(
-	first somepackage.LongNameLongNameLongNameLongNameLongNameLongNameLongNameLongNameLongNameLongNameLongName,
-	second somepackage.LongNameLongNameLongNameLongNameLongNameLongNameLongNameLongNameLongNameLongNameLongName,
-	ctx context.Context,
-) error { return nil }
+var f = func(first, second somepackage.LongNameLongNameLongNameLongNameLongNameLongNameLongNameLongNameLongNameLongNameLongName, ctx context.Context) error { return nil }
 ```
 
-## long call with nested call and variadic argument
+## packed function literal parameters
+
+### Input
+
+```go
+var f = func(first, second string,
+err error) { use(first, second, err) }
+```
+
+### Want
+
+```go
+var f = func(
+	first string,
+	second string,
+	err error,
+) { use(first, second, err) }
+```
+
+## preserve a long single-line call with nested and variadic arguments
 
 ### Input
 
@@ -346,11 +387,7 @@ func f() {
 
 ```go
 func f() {
-	target(
-		"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
-		nested(1),
-		rest...,
-	)
+	target("xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", nested(1), rest...)
 }
 ```
 
@@ -359,7 +396,8 @@ func f() {
 ### Input
 
 ```go
-var a, b = target("xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", nested(1)), short(1)
+var a, b = target("xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+nested(1)), short(1)
 ```
 
 ### Want
@@ -376,7 +414,8 @@ var a, b = target(
 ### Input
 
 ```go
-var a, b = short(1), target("xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", /* timeout */ 5, /* retry */ 2)
+var a, b = short(1), target(
+"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", /* timeout */ 5, /* retry */ 2)
 ```
 
 ### Want
@@ -412,7 +451,7 @@ func f() {
 }
 ```
 
-## statement suffix takes call over the limit
+## preserve a single-line call with a long statement suffix
 
 ### Input
 
@@ -428,17 +467,13 @@ func f() {
 
 ```go
 func f() {
-	if err := check(
-		"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
-		1,
-		2,
-	); err != nil {
+	if err := check("xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", 1, 2); err != nil {
 		panic(err)
 	}
 }
 ```
 
-## empty call suffix takes condition over the limit
+## preserve single-line calls in a long condition
 
 ### Input
 
@@ -452,14 +487,11 @@ func f() bool {
 
 ```go
 func f() bool {
-	return check(
-		"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
-	) &&
-		healthy()
+	return check("xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx") && healthy()
 }
 ```
 
-## wrapped call suffix takes condition over the limit
+## preserve a single-line call before a multiline condition operand
 
 ### Input
 
@@ -475,34 +507,14 @@ func f() bool {
 
 ```go
 func f() bool {
-	return check(
-		"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
-	) &&
+	return check("xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx") &&
 		healthy(
 			1,
 		)
 }
 ```
 
-## indented Unicode call at 120 characters
-
-### Input
-
-```go
-func f() {
-	call("ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé")
-}
-```
-
-### Want
-
-```go
-func f() {
-	call("ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé")
-}
-```
-
-## indented Unicode call at 121 characters
+## preserve a long single-line Unicode call
 
 ### Input
 
@@ -516,9 +528,7 @@ func f() {
 
 ```go
 func f() {
-	call(
-		"éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééx",
-	)
+	call("éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééx")
 }
 ```
 
@@ -578,7 +588,8 @@ var  value=  42
 var  value=  42
 
 func f() {
-	target("xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", 1+2)
+	target("xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+	1+2)
 	other(1,2)
 }
 ```
@@ -603,7 +614,8 @@ func f() {
 
 ```go
 func f() {
-	target("xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", func() {
+	target("xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+	func() {
 		use(`first line
 		keep this indentation`)
 		first() /* keep this
@@ -633,7 +645,8 @@ func f() {
 ### Input
 
 ```go
-func (r *Repository) GetOverviewState(ctx context.Context, accountID string, organization, tierName string, first, second interface { /* Keep this
+func (r *Repository) GetOverviewState(
+ctx context.Context, accountID string, organization, tierName string, first, second interface { /* Keep this
 	comment with the original type. */
 	Method()
 }) {}
@@ -662,7 +675,8 @@ func (r *Repository) GetOverviewState(
 ### Input
 
 ```go
-var value = target("xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", func() {
+var value = target("xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+func() {
 //line virtual.go:500
 	f()
 })

@@ -443,12 +443,13 @@ var envelope = model.Envelope{
 }
 ```
 
-## split a literal after wrapping a call inside it
+## normalize a multiline call inside a literal
 
 ### Input
 
 ```go
-var options = model.Options{Label: render("Use a longer label to verify that this function call wraps and the enclosing struct literal then splits", true), Limit: 10}
+var options = model.Options{Label: render("A label in an already multiline function call",
+true), Limit: 10}
 ```
 
 ### Want
@@ -456,7 +457,7 @@ var options = model.Options{Label: render("Use a longer label to verify that thi
 ```go
 var options = model.Options{
 	Label: render(
-		"Use a longer label to verify that this function call wraps and the enclosing struct literal then splits",
+		"A label in an already multiline function call",
 		true,
 	),
 	Limit: 10,

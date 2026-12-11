@@ -20,7 +20,7 @@ goform lint ./...
 
 | Rule                            | Type   | Behavior                                                                                                                                      |
 |---------------------------------|--------|-----------------------------------------------------------------------------------------------------------------------------------------------|
-| `wrapFunctions`                 | format | Uses a 120-character limit, counts each tab as one character, and puts each wrapped argument, parameter, or result on its own line.           |
+| `wrapFunctions`                 | format | Puts each argument, parameter, or result on its own line when its list is already multiline.                                                  |
 | `splitStructLiterals`           | format | Wraps nonempty literals over 60 characters, including the type and optional `&`. Puts each multiline field on its own line.                   |
 | `splitBooleanExpressions`       | format | Puts each operand of a multiline logical expression on its own line.                                                                          |
 | `ifElseToSwitch`                | format | Uses value switches for constant comparisons. Moves safe multiple initializers before a single switch.                                        |
@@ -42,6 +42,7 @@ keys can wrap.
 
 This project assumes your formatting workflow uses `gofmt`, `gofumpt`, `golines`,
 and `goimports`. Run those tools before `goform fmt`.
+`golines` controls line-length wrapping for calls and function signatures.
 
 ```sh
 goform fmt example.go

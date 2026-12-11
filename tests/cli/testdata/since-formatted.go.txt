@@ -21,8 +21,8 @@ func consume(values ...string) {}
 
 func calls() {
 	consume(
-		"a long argument to force wrapping of this function call",
-		"another long argument to force wrapping of this function call",
+		"the first argument of this partially wrapped function call",
+		"the second argument of this partially wrapped function call",
 	)
 }
 
@@ -60,8 +60,8 @@ func joined(values ...string) string { return "" }
 func nestedCalls() {
 	consume(
 		joined(
-			"a long argument to force wrapping of this nested function call",
-			"another long argument to force wrapping of this nested function call",
+			"the first argument of this partially wrapped nested call",
+			"the second argument of this partially wrapped nested call",
 		),
 		"unchanged")
 }
