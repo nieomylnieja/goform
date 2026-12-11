@@ -1,6 +1,12 @@
 package example
 
 type record struct{ X, Y int }
+type options struct{ Label string }
+
+var unchangedInline = options{Label: "Preserve this long literal because its source line did not change"}
+var changedInline = &options{
+	Label: "Wrap this changed literal even though it started on one line",
+}
 
 var unchanged = record{
 	X: 1, Y: 2,

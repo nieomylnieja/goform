@@ -86,7 +86,7 @@ func f() {
 }
 ```
 
-## preserve single-line literals at any width
+## preserve short single-line literals and split long literals
 
 ### Input
 
@@ -110,7 +110,277 @@ func f() {
 	_ = struct{ Value int }{Value: 1}
 	_ = Pair[int]{1, 2}
 	_ = []*Pair[int]{{3, 4}, {5, 6}}
-	_ = model.Options{Label: "Use a long label to verify that this struct literal stays compact even when the line exceeds the formatter column limit", Limit: 10}
+	_ = model.Options{
+		Label: "Use a long label to verify that this struct literal stays compact even when the line exceeds the formatter column limit",
+		Limit: 10,
+	}
+}
+```
+
+## wrap a long returned struct pointer
+
+### Input
+
+```go
+func f() *Service {
+	return &Service{repo: repo, client: client, auditWriter: auditWriter, accountID: accountID, livemode: livemode}
+}
+```
+
+### Want
+
+```go
+func f() *Service {
+	return &Service{
+		repo: repo,
+		client: client,
+		auditWriter: auditWriter,
+		accountID: accountID,
+		livemode: livemode,
+	}
+}
+```
+
+## preserve 59 and 60 characters and wrap 61 characters
+
+### Input
+
+```go
+var (
+	_ = Config{Value: "123456789012345678901234567890123456789012"}
+	_ = Config{Value: "1234567890123456789012345678901234567890123"}
+	_ = Config{Value: "12345678901234567890123456789012345678901234"}
+)
+```
+
+### Want
+
+```go
+var (
+	_ = Config{Value: "123456789012345678901234567890123456789012"}
+	_ = Config{Value: "1234567890123456789012345678901234567890123"}
+	_ = Config{
+		Value: "12345678901234567890123456789012345678901234",
+	}
+)
+```
+
+## include the address operator in the limit
+
+### Input
+
+```go
+var (
+	_ = &Config{Value: "123456789012345678901234567890123456789012"}
+	_ = &Config{Value: "1234567890123456789012345678901234567890123"}
+)
+```
+
+### Want
+
+```go
+var (
+	_ = &Config{Value: "123456789012345678901234567890123456789012"}
+	_ = &Config{
+		Value: "1234567890123456789012345678901234567890123",
+	}
+)
+```
+
+## exclude surrounding statements and comments from the limit
+
+### Input
+
+```go
+var aLongVariableNameThatDoesNotCountTowardTheLiteralLimit = Config{Value: "1234567890123456789012345678901234567890123"} // Keep this comment.
+```
+
+### Want
+
+```go
+var aLongVariableNameThatDoesNotCountTowardTheLiteralLimit = Config{Value: "1234567890123456789012345678901234567890123"} // Keep this comment.
+```
+
+## count Unicode characters instead of bytes
+
+### Input
+
+```go
+var (
+	_ = Config{Value: "界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界"}
+	_ = Config{Value: "界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界"}
+)
+```
+
+### Want
+
+```go
+var (
+	_ = Config{Value: "界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界"}
+	_ = Config{
+		Value: "界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界界",
+	}
+)
+```
+
+## wrap anonymous and generic positional literals
+
+### Input
+
+```go
+type Pair[T any] struct{ First, Second T }
+
+var (
+	_ = struct{ Value string }{Value: "12345678901234567890123456789012345678901234"}
+	_ = Pair[string]{"12345678901234567890123456789012345678901234", ""}
+)
+```
+
+### Want
+
+```go
+type Pair[T any] struct{ First, Second T }
+
+var (
+	_ = struct{ Value string }{
+		Value: "12345678901234567890123456789012345678901234",
+	}
+	_ = Pair[string]{
+		"12345678901234567890123456789012345678901234",
+		"",
+	}
+)
+```
+
+## preserve short values after a multiline anonymous type
+
+### Input
+
+```go
+var person = struct {
+	FirstName string
+	LastName  string
+	Age       int
+}{Age: 1}
+```
+
+### Want
+
+```go
+var person = struct {
+	FirstName string
+	LastName  string
+	Age       int
+}{Age: 1}
+```
+
+## wrap nested and elided struct literals
+
+### Input
+
+```go
+type Config struct{ Value string }
+type Envelope struct{ Config Config }
+
+var (
+	_ = Envelope{Config: Config{Value: "12345678901234567890123456789012345678901234"}}
+	_ = []Config{{Value: "123456789012345678901234567890123456789012345678901234567890"}}
+)
+```
+
+### Want
+
+```go
+type Config struct{ Value string }
+type Envelope struct{ Config Config }
+
+var (
+	_ = Envelope{
+		Config: Config{
+			Value: "12345678901234567890123456789012345678901234",
+		},
+	}
+	_ = []Config{{
+		Value: "123456789012345678901234567890123456789012345678901234567890",
+	}}
+)
+```
+
+## preserve long collection literals and empty structs
+
+### Input
+
+```go
+type Lookup map[string]string
+type Array [1]string
+type Slice []string
+type StructWithAnEmptyLiteralAndANameLongerThanTheCharacterLimit struct{}
+
+var (
+	_ = map[string]string{"key": "12345678901234567890123456789012345678901234567890"}
+	_ = []string{"123456789012345678901234567890123456789012345678901234567890"}
+	_ = [1]string{"123456789012345678901234567890123456789012345678901234567890"}
+	_ = Lookup{"key": "12345678901234567890123456789012345678901234567890"}
+	_ = Array{"123456789012345678901234567890123456789012345678901234567890"}
+	_ = Slice{"123456789012345678901234567890123456789012345678901234567890"}
+	_ = StructWithAnEmptyLiteralAndANameLongerThanTheCharacterLimit{}
+)
+```
+
+### Want
+
+```go
+type Lookup map[string]string
+type Array [1]string
+type Slice []string
+type StructWithAnEmptyLiteralAndANameLongerThanTheCharacterLimit struct{}
+
+var (
+	_ = map[string]string{"key": "12345678901234567890123456789012345678901234567890"}
+	_ = []string{"123456789012345678901234567890123456789012345678901234567890"}
+	_ = [1]string{"123456789012345678901234567890123456789012345678901234567890"}
+	_ = Lookup{"key": "12345678901234567890123456789012345678901234567890"}
+	_ = Array{"123456789012345678901234567890123456789012345678901234567890"}
+	_ = Slice{"123456789012345678901234567890123456789012345678901234567890"}
+	_ = StructWithAnEmptyLiteralAndANameLongerThanTheCharacterLimit{}
+)
+```
+
+## preserve imported collections with elided value types
+
+### Input
+
+```go
+import "net/url"
+
+const Search = "q"
+
+var query = url.Values{Search: {"12345678901234567890123456789012345678901234567890"}}
+```
+
+### Want
+
+```go
+import "net/url"
+
+const Search = "q"
+
+var query = url.Values{Search: {"12345678901234567890123456789012345678901234567890"}}
+```
+
+## preserve inline comments when wrapping a long literal
+
+### Input
+
+```go
+var config = Config{Value: /* Keep the value comment. */ "12345678901234567890123456789012345678901234" /* Keep the trailing comment. */}
+```
+
+### Want
+
+```go
+var config = Config{
+	Value: /* Keep the value comment. */ "12345678901234567890123456789012345678901234", /* Keep the trailing comment. */
 }
 ```
 

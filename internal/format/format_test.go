@@ -17,6 +17,23 @@ func TestSplitStructLiterals(t *testing.T) {
 	testFormatFixture(t, "splitStructLiterals.md")
 }
 
+func TestSplitStructLiteralsPreservesCRLF(t *testing.T) {
+	input := "package p\r\n\r\nvar config = &Config{Value: \"1234567890123456789012345678901234567890123\"}\r\n"
+	want := "package p\r\n\r\nvar config = &Config{\r\n" +
+		"\tValue: \"1234567890123456789012345678901234567890123\",\r\n}\r\n"
+	got, err := goform.Format([]byte(input))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if string(got) != want {
+		t.Fatalf("Format output differs\nwant: %q\ngot:  %q", want, got)
+	}
+	again, err := goform.Format(got)
+	if err != nil || string(again) != want {
+		t.Fatalf("second pass differs\nwant: %q\ngot:  %q\nerror: %v", want, again, err)
+	}
+}
+
 func TestSplitBooleanExpressions(t *testing.T) {
 	testFormatFixture(t, "splitBooleanExpressions.md")
 }

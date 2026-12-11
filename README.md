@@ -21,7 +21,7 @@ goform lint ./...
 | Rule                            | Type   | Behavior                                                                                                                                      |
 |---------------------------------|--------|-----------------------------------------------------------------------------------------------------------------------------------------------|
 | `wrapFunctions`                 | format | Uses a 120-column limit and puts each wrapped argument, parameter, or result on its own line.                                                 |
-| `splitStructLiterals`           | format | Puts each field of a multiline struct literal on its own line and preserves single-line literals at any width.                                |
+| `splitStructLiterals`           | format | Wraps nonempty literals over 60 characters, including the type and optional `&`. Puts each multiline field on its own line.                   |
 | `splitBooleanExpressions`       | format | Puts each operand of a multiline logical expression on its own line.                                                                          |
 | `ifElseToSwitch`                | format | Uses value switches for constant comparisons. Moves safe multiple initializers before a single switch.                                        |
 | `assertCheck`                   | lint   | Flags three or more consecutive Testify assertions on fields of one struct or entries of one map. Suggests one assertion for the whole value. |
@@ -30,6 +30,11 @@ goform lint ./...
 | `receiverNames`                 | lint   | Requires one- or two-letter lowercase receiver names derived from the type's CamelCase words.                                                 |
 | `structReturn`                  | lint   | Flags functions that return structs with three or more fields by value. Exempts methods that return their receiver's struct type.             |
 | `valueReceiver`                 | lint   | Prefers value receivers for small structs whose methods only read their fields.                                                               |
+
+`splitStructLiterals` resolves types from the input file without loading imports.
+For unresolved types, it treats literals with identifier keys as structs.
+Imported positional structs can stay compact, and imported maps with identifier
+keys can wrap.
 
 ## Command details
 
