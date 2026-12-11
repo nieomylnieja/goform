@@ -22,7 +22,6 @@ func runStructReturn(pass *analysis.Pass) (any, error) {
 		for node := range ast.Preorder(file) {
 			switch node := node.(type) {
 			case *ast.FuncDecl:
-				//nolint:revive // A type-checked function declaration always has a signature.
 				sig := pass.TypesInfo.Defs[node.Name].Type().(*types.Signature)
 				checkStructReturns(pass, node.Type, sig.Recv())
 			case *ast.FuncLit:
