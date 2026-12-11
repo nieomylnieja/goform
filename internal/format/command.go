@@ -11,6 +11,7 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/nieomylnieja/goform/internal/exclude"
 	"github.com/nieomylnieja/goform/internal/gitdiff"
 )
 
@@ -18,6 +19,8 @@ import (
 func RunCommand(args []string) int {
 	flags := flag.NewFlagSet("goform fmt", flag.ContinueOnError)
 	write := flags.Bool("w", false, "write formatted source back to the source files")
+	var excluded exclude.Patterns
+	flags.Func("exclude", "exclude files matching path `regexp` (repeatable)", excluded.Add)
 	var changed gitdiff.Lines
 	flags.Func("since", "format only lines changed since the merge base of HEAD and Git ref", func(ref string) error {
 		var err error
@@ -46,7 +49,7 @@ func RunCommand(args []string) int {
 		_, _ = fmt.Fprintln(flags.Output(), "goform fmt: -since requires a path")
 		return 2
 	}
-	if err := formatPath(name, *write, changed); err != nil {
+	if err := formatPath(name, *write, changed, excluded); err != nil {
 		fmt.Fprintln(os.Stderr, err)
 		return 1
 	}
@@ -66,7 +69,7 @@ func validateFormatArgs(flags *flag.FlagSet, write bool) (name string, ok bool) 
 	return name, true
 }
 
-func formatPath(name string, write bool, changed gitdiff.Lines) error {
+func formatPath(name string, write bool, changed gitdiff.Lines, excluded exclude.Patterns) error {
 	if name == "" || name == "-" {
 		return formatInput(name, write, nil)
 	}
@@ -77,6 +80,13 @@ func formatPath(name string, write bool, changed gitdiff.Lines) error {
 			return err
 		}
 		if entry.IsDir() {
+			return nil
+		}
+		skip, err := excluded.Match(path)
+		if err != nil {
+			return err
+		}
+		if skip {
 			return nil
 		}
 		if path != name {
@@ -92,18 +102,7 @@ func formatPath(name string, write bool, changed gitdiff.Lines) error {
 				return nil
 			}
 		}
-		var ranges []gitdiff.Range
-		if changed != nil {
-			absolute, err := gitdiff.SourcePath(path)
-			if err != nil {
-				return err
-			}
-			ranges = changed[absolute]
-			if len(ranges) == 0 {
-				return nil
-			}
-		}
-		if err := formatInput(path, write, ranges); err != nil {
+		if err := formatInput(path, write, changed); err != nil {
 			formatErrs = append(formatErrs, err)
 		}
 		return nil
@@ -111,7 +110,18 @@ func formatPath(name string, write bool, changed gitdiff.Lines) error {
 	return errors.Join(append(formatErrs, walkErr)...)
 }
 
-func formatInput(name string, write bool, ranges []gitdiff.Range) error {
+func formatInput(name string, write bool, changed gitdiff.Lines) error {
+	var ranges []gitdiff.Range
+	if changed != nil {
+		absolute, err := gitdiff.SourcePath(name)
+		if err != nil {
+			return err
+		}
+		ranges = changed[absolute]
+		if len(ranges) == 0 {
+			return nil
+		}
+	}
 	if write {
 		info, err := os.Stat(name)
 		if err != nil {
