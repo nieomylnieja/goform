@@ -52,8 +52,8 @@ func TestReturnIfsToSwitchPreservesCRLF(t *testing.T) {
 		"\t// Next guard.\r\n\tif n == \"other\" { return n }\r\n\tif n == \"last\" { return n }\r\n" +
 		"\treturn \"\"\r\n}\r\n"
 	want := "package p\r\n\r\nfunc f(n string) string {\r\n" +
-		"\tswitch {\r\n\tcase n == `first\r\n\tsecond`:\r\n\t\treturn `first\r\n\tsecond`\r\n" +
-		"\t// Next guard.\r\n\tcase n == \"other\":\r\n\t\treturn n\r\n\tcase n == \"last\":\r\n\t\treturn n\r\n" +
+		"\tswitch n {\r\n\tcase `first\r\n\tsecond`:\r\n\t\treturn `first\r\n\tsecond`\r\n" +
+		"\t// Next guard.\r\n\tcase \"other\":\r\n\t\treturn n\r\n\tcase \"last\":\r\n\t\treturn n\r\n" +
 		"\t}\r\n\treturn \"\"\r\n}\r\n"
 	got, err := goform.Format([]byte(input))
 	if err != nil {

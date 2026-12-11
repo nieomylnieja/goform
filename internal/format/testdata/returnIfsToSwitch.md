@@ -76,18 +76,296 @@ func f(n int) int {
 
 ```go
 func f(n int) int {
-	switch {
-	case n == 1:
+	switch n {
+	case 1:
 		x := n + 1
 		log(x)
 		return x
-	case n == 2:
+	case 2:
 		x := n + 2
 		return x
-	case n == 3:
+	case 3:
 		return 3
 	}
 	return 0
+}
+```
+
+## constant comparisons can put the variable on either side
+
+### Input
+
+```go
+func f(n int) {
+	if 1 == n { return }
+	if (n == 2) { return }
+	if 3 == (n) { return }
+}
+```
+
+### Want
+
+```go
+func f(n int) {
+	switch n {
+	case 1:
+		return
+	case 2:
+		return
+	case 3:
+		return
+	}
+}
+```
+
+## duplicate constant values keep a tagless switch
+
+### Input
+
+```go
+func f(n int) {
+	if n == 1 { return }
+	if n == 1.0 { return }
+	if n == 2 { return }
+}
+```
+
+### Want
+
+```go
+func f(n int) {
+	switch {
+	case n == 1:
+		return
+	case n == 1.0:
+		return
+	case n == 2:
+		return
+	}
+}
+```
+
+## comparisons against different variables keep a tagless switch
+
+### Input
+
+```go
+func f(n, m int) {
+	if n == 1 { return }
+	if m == 2 { return }
+	if n == 3 { return }
+}
+```
+
+### Want
+
+```go
+func f(n, m int) {
+	switch {
+	case n == 1:
+		return
+	case m == 2:
+		return
+	case n == 3:
+		return
+	}
+}
+```
+
+## calls and nonconstant comparisons keep a tagless switch
+
+### Input
+
+```go
+func next() int { return 1 }
+
+func f(n int) {
+	if n == len("x") { return }
+	if n == 2 { return }
+	if n == 3 { return }
+	log(n)
+	if next() == 1 { return }
+	if next() == 2 { return }
+	if next() == 3 { return }
+}
+```
+
+### Want
+
+```go
+func next() int { return 1 }
+
+func f(n int) {
+	switch {
+	case n == len("x"):
+		return
+	case n == 2:
+		return
+	case n == 3:
+		return
+	}
+	log(n)
+	switch {
+	case next() == 1:
+		return
+	case next() == 2:
+		return
+	case next() == 3:
+		return
+	}
+}
+```
+
+## named constant types can depend on sibling declarations
+
+### Input
+
+```go
+const small int = 1
+const wide int64 = 1
+
+func f(n any) {
+	if n == small { return }
+	if n == wide { return }
+	if n == 2 { return }
+}
+```
+
+### Want
+
+```go
+const small int = 1
+const wide int64 = 1
+
+func f(n any) {
+	switch {
+	case n == small:
+		return
+	case n == wide:
+		return
+	case n == 2:
+		return
+	}
+}
+```
+
+## predeclared constants can change values in sibling files
+
+### Input
+
+```go
+const first = true
+
+func f(n any) {
+	if n == first { return }
+	if n == 1 { return }
+	if n == 2 { return }
+}
+```
+
+### Want
+
+```go
+const first = true
+
+func f(n any) {
+	switch {
+	case n == first:
+		return
+	case n == 1:
+		return
+	case n == 2:
+		return
+	}
+}
+```
+
+## numeric literals can coincide after float32 rounding
+
+### Input
+
+```go
+func f(n float64) {
+	if n == 1 { return }
+	if n == 1.000000000001 { return }
+	if n == 2 { return }
+}
+```
+
+### Want
+
+```go
+func f(n float64) {
+	switch {
+	case n == 1:
+		return
+	case n == 1.000000000001:
+		return
+	case n == 2:
+		return
+	}
+}
+```
+
+## large integers can coincide after float64 conversion
+
+### Input
+
+```go
+func f(n int) {
+	if n == 9007199791611904 { return }
+	if n == 9007199791611905 { return }
+	if n == 1 { return }
+}
+```
+
+### Want
+
+```go
+func f(n int) {
+	switch {
+	case n == 9007199791611904:
+		return
+	case n == 9007199791611905:
+		return
+	case n == 1:
+		return
+	}
+}
+```
+
+## constants can depend on the target architecture
+
+### Input
+
+```go
+import "unsafe"
+
+const wordBytes = unsafe.Sizeof(uintptr(0))
+
+func f(n uintptr) {
+	if n == wordBytes { return }
+	if n == 4 { return }
+	if n == 5 { return }
+}
+```
+
+### Want
+
+```go
+import "unsafe"
+
+const wordBytes = unsafe.Sizeof(uintptr(0))
+
+func f(n uintptr) {
+	switch {
+	case n == wordBytes:
+		return
+	case n == 4:
+		return
+	case n == 5:
+		return
+	}
 }
 ```
 
@@ -280,21 +558,21 @@ func f(n int) {
 
 ```go
 func f(n int) {
-	switch {
-	case (n == 1):
+	switch n {
+	case 1:
 		return
-	case n == 2:
+	case 2:
 		return
-	case n == 3:
+	case 3:
 		return
 	}
 	log(n)
-	switch {
-	case n == 4:
+	switch n {
+	case 4:
 		return
-	case n == 5:
+	case 5:
 		return
-	case n == 6:
+	case 6:
 		return
 	}
 }
@@ -376,12 +654,12 @@ func f(n int) {
 func f(n int) {
 	switch {
 	case n > 0:
-		switch {
-		case n == 1:
+		switch n {
+		case 1:
 			return
-		case n == 2:
+		case 2:
 			return
-		case n == 3:
+		case 3:
 			return
 		}
 		return
@@ -391,12 +669,12 @@ func f(n int) {
 		return
 	}
 	log(n)
-	switch {
-	case n == -2:
+	switch n {
+	case -2:
 		return
-	case n == -3:
+	case -3:
 		return
-	case n == -4:
+	case -4:
 		return
 	}
 }
@@ -430,23 +708,23 @@ func f(n int, ch <-chan int) {
 func f(n int, ch <-chan int) {
 	switch n {
 	case 0:
-		switch {
-		case n == 1:
+		switch n {
+		case 1:
 			return
-		case n == 2:
+		case 2:
 			return
-		case n == 3:
+		case 3:
 			return
 		}
 	}
 	select {
 	case n = <-ch:
-		switch {
-		case n == 1:
+		switch n {
+		case 1:
 			return
-		case n == 2:
+		case 2:
 			return
-		case n == 3:
+		case 3:
 			return
 		}
 	default:
@@ -519,18 +797,18 @@ func f(n int) {
 ```go
 func f(n int) {
 	for {
-		switch {
-		case n == 1:
+		switch n {
+		case 1:
 			for {
 				break
 			}
 			return
-		case n == 2:
+		case 2:
 			if retry() {
 				continue
 			}
 			return
-		case n == 3:
+		case 3:
 			return
 		}
 	}
@@ -670,15 +948,15 @@ func f(n int) string {
 
 ```go
 func f(n int) string {
-	switch {
-	case n == 1:
+	switch n {
+	case 1:
 //line original.go:100
 		return `first
 	unchanged`
-	case n == 2:
+	case 2:
 		return "second"
 //line original.go:200
-	case n == 3:
+	case 3:
 		return "third"
 	}
 	return ""

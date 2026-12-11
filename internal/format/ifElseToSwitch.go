@@ -378,10 +378,23 @@ type switchTag struct {
 }
 
 func (c *switchConditionTypes) tag(s source, stmt *ast.IfStmt, hoisted bool) switchTag {
+	var statements []*ast.IfStmt
+	for {
+		statements = append(statements, stmt)
+		next, ok := stmt.Else.(*ast.IfStmt)
+		if !ok || (next.Init != nil && !hoisted) {
+			break
+		}
+		stmt = next
+	}
+	return c.tagForStatements(s, statements)
+}
+
+func (c *switchConditionTypes) tagForStatements(s source, statements []*ast.IfStmt) switchTag {
 	var tag switchTag
 	var variable types.Object
 	seen := make(map[string][]types.Type)
-	for {
+	for _, stmt := range statements {
 		equal, ok := ast.Unparen(stmt.Cond).(*ast.BinaryExpr)
 		if !ok || equal.Op != token.EQL || len(s.commentsBetween(stmt.Cond.Pos(), stmt.Body.Lbrace)) > 0 {
 			return switchTag{}
@@ -420,12 +433,8 @@ func (c *switchConditionTypes) tag(s source, stmt *ast.IfStmt, hoisted bool) swi
 		}
 		seen[caseKey] = append(seen[caseKey], caseType)
 		tag.cases[stmt] = value
-		next, ok := stmt.Else.(*ast.IfStmt)
-		if !ok || (next.Init != nil && !hoisted) {
-			return tag
-		}
-		stmt = next
 	}
+	return tag
 }
 
 func (c *switchConditionTypes) equalityValue(variable, value ast.Expr) (*ast.Ident, ast.Expr) {

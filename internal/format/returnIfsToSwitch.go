@@ -3,6 +3,7 @@ package format
 import (
 	"cmp"
 	"go/ast"
+	"go/constant"
 	"go/importer"
 	"go/token"
 	"go/types"
@@ -30,9 +31,10 @@ func (returnIfsToSwitch) edits(s source) []editGroup {
 			flush := func() {
 				if len(run) >= 3 {
 					start, end := run[0].Pos(), run[len(run)-1].End()
+					tag := conditions.returnTag(s, run)
 					groups = append(groups, editGroup{
 						start: start, end: end,
-						edits: []edit{{start: start, end: end, text: rewriteReturnIfs(s, run)}},
+						edits: []edit{{start: start, end: end, text: rewriteReturnIfs(s, run, tag)}},
 					})
 				}
 				run = nil
@@ -116,11 +118,60 @@ func (c *switchConditionTypes) returnCondition(s source, expr ast.Expr) bool {
 	}
 }
 
-func rewriteReturnIfs(s source, run []*ast.IfStmt) string {
+func (c *switchConditionTypes) returnTag(s source, statements []*ast.IfStmt) switchTag {
+	tag := c.tagForStatements(s, statements)
+	if tag.value == nil {
+		return tag
+	}
+	seen := make(map[complex64]bool)
+	for _, expr := range tag.cases {
+		value := returnCaseValue(expr)
+		if value == nil {
+			return switchTag{}
+		}
+		number := constant.ToComplex(value)
+		if number.Kind() == constant.Unknown {
+			continue
+		}
+		// Exact float32 components cannot collide after conversion to any Go floating-point type.
+		realPart, realExact := constant.Float32Val(constant.Real(number))
+		imagPart, imagExact := constant.Float32Val(constant.Imag(number))
+		key := complex(realPart, imagPart)
+		if !realExact || !imagExact || seen[key] {
+			return switchTag{}
+		}
+		seen[key] = true
+	}
+	return tag
+}
+
+func returnCaseValue(expr ast.Expr) constant.Value {
+	switch expr := ast.Unparen(expr).(type) {
+	case *ast.BasicLit:
+		return constant.MakeFromLiteral(expr.Value, expr.Kind, 0)
+	case *ast.UnaryExpr:
+		switch expr.Op {
+		case token.ADD, token.SUB, token.XOR:
+			if value := returnCaseValue(expr.X); value != nil {
+				return constant.UnaryOp(expr.Op, value, 0)
+			}
+		default:
+			return nil
+		}
+	}
+	return nil
+}
+
+func rewriteReturnIfs(s source, run []*ast.IfStmt, tag switchTag) string {
 	indent := s.indentation(run[0].Pos())
 	lineBreak := s.newline() + indent
 	var out strings.Builder
-	out.WriteString("switch {")
+	out.WriteString("switch ")
+	if tag.value != nil {
+		out.Write(s.between(tag.value.Pos(), tag.value.End()))
+		out.WriteByte(' ')
+	}
+	out.WriteByte('{')
 	for i, stmt := range run {
 		if i > 0 {
 			writeSwitchComments(&out, s, run[i-1].End(), stmt.Pos(), indent)
@@ -128,10 +179,13 @@ func rewriteReturnIfs(s source, run []*ast.IfStmt) string {
 		writeSwitchComments(&out, s, stmt.If+2, stmt.Cond.Pos(), indent)
 		out.WriteString(lineBreak)
 		out.WriteString("case ")
-		end := switchConditionEnd(s, stmt)
-		out.Write(s.between(stmt.Cond.Pos(), end))
+		condition := stmt.Cond
+		if value := tag.cases[stmt]; value != nil {
+			condition = value
+		}
+		out.Write(s.between(condition.Pos(), switchExpressionEnd(s, condition, stmt.Body.Lbrace)))
 		out.WriteByte(':')
-		writeSwitchComments(&out, s, end, stmt.Body.Lbrace, indent)
+		writeSwitchComments(&out, s, switchConditionEnd(s, stmt), stmt.Body.Lbrace, indent)
 		writeSwitchBlock(&out, s, stmt.Body, indent+"\t")
 	}
 	out.WriteString(lineBreak)

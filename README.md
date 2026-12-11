@@ -24,7 +24,7 @@ goform lint ./...
 | `splitStructLiterals`           | format | Wraps nonempty literals over 60 characters, including the type and optional `&`. Puts each multiline field on its own line.                   |
 | `splitBooleanExpressions`       | format | Puts each operand of a multiline logical expression on its own line.                                                                          |
 | `ifElseToSwitch`                | format | Uses value switches for constant comparisons. Moves safe multiple initializers before a single switch.                                        |
-| `returnIfsToSwitch`             | format | Converts three or more consecutive return-ending `if` statements into a tagless switch.                                                       |
+| `returnIfsToSwitch`             | format | Converts three or more consecutive return-ending `if` statements into a switch. Uses value switches for constant comparisons.                 |
 | `assertCheck`                   | lint   | Flags three or more consecutive Testify assertions on fields of one struct or entries of one map. Suggests one assertion for the whole value. |
 | `fixtureData`                   | lint   | Flags inline constant strings in test files at 10 lines or 1024 bytes. Suggests reading or embedding a file from `testdata`.                  |
 | `namedReturns`                  | lint   | Requires a name for each result in signatures with three or more results. Blank identifiers (`_`) do not count as names.                      |
@@ -32,8 +32,11 @@ goform lint ./...
 | `structReturn`                  | lint   | Flags functions that return structs with three or more fields by value. Exempts methods that return their receiver's struct type.             |
 | `valueReceiver`                 | lint   | Prefers value receivers for small structs whose methods only read their fields.                                                               |
 
-`returnIfsToSwitch` preserves condition order and skips breaks that the new switch
-would capture. It accepts comparisons, proven `bool` calls to imported functions,
+`returnIfsToSwitch` uses a value switch for safe literal comparisons against one
+variable. Constants must stay distinct across files and target architectures.
+Other accepted runs use a tagless switch. It preserves condition order
+and skips breaks that the new switch would capture.
+It accepts comparisons, proven `bool` calls to imported functions,
 and logical expressions built from these conditions.
 Plain boolean variables and local calls stay unchanged because another file can
 shadow predeclared boolean names. Defined or unresolved boolean types also stay
