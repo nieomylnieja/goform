@@ -178,6 +178,113 @@ $(<"${TESTDATA}/fmt-help.txt")" ]
     cmp -- "${TESTDATA}/source.go.txt" source.txt
 }
 
+@test "fmt -exclude skips matching files for stdout and writes" {
+    prepare_directory
+
+    run_cli fmt -exclude '^nested/' .
+
+    [ "${status}" -eq 0 ]
+    [ "${output}" = "$(<"${TESTDATA}/formatted.go.txt")"$'\n' ]
+    [ "${stderr}" = "" ]
+    assert_directory_files source.go.txt
+
+    run_cli fmt -exclude '^nested/' -w .
+
+    [ "${status}" -eq 0 ]
+    [ "${output}" = "" ]
+    [ "${stderr}" = "" ]
+    cmp -- "${TESTDATA}/formatted.go.txt" example.go
+    cmp -- nested-original.txt nested/example.go
+}
+
+@test "fmt -exclude accepts repeated patterns and succeeds when all files match" {
+    prepare_directory
+    printf 'not Go source\n' >nested/broken.go
+
+    run_cli fmt -exclude '^example\.go$' --exclude='^nested/' -w .
+
+    [ "${status}" -eq 0 ]
+    [ "${output}" = "" ]
+    [ "${stderr}" = "" ]
+    assert_directory_files source.go.txt
+    [ "$(<nested/broken.go)" = 'not Go source' ]
+}
+
+@test "fmt -exclude normalizes explicit relative and absolute paths" {
+    mkdir -p project/nested
+    printf 'not Go source\n' >project/nested/example.go
+    cd project
+
+    local path
+    for path in ./nested/../nested/example.go ../project/nested/example.go "${BATS_TEST_TMPDIR}/project/nested/example.go"; do
+        run_cli fmt -exclude '^nested/example\.go$' -w "${path}"
+
+        [ "${status}" -eq 0 ]
+        [ "${output}" = "" ]
+        [ "${stderr}" = "" ]
+        [ "$(<nested/example.go)" = 'not Go source' ]
+    done
+}
+
+@test "fmt -exclude matches symlink names without resolving their targets" {
+    cp -- "${TESTDATA}/source.go.txt" source.txt
+    mkdir sources
+    ln -s -- ../source.txt sources/link.go
+
+    run_cli fmt -exclude '^sources/link\.go$' -w sources
+
+    [ "${status}" -eq 0 ]
+    [ "${output}" = "" ]
+    [ "${stderr}" = "" ]
+    cmp -- "${TESTDATA}/source.go.txt" source.txt
+
+    run_cli fmt -exclude '^source\.txt$' sources
+
+    [ "${status}" -eq 0 ]
+    [ "${output}" = "$(<"${TESTDATA}/formatted.go.txt")"$'\n' ]
+    [ "${stderr}" = "" ]
+}
+
+@test "fmt -exclude ignores patterns when reading stdin" {
+    local mode
+    for mode in omitted dash; do
+        if [ "${mode}" = omitted ]; then
+            run_cli fmt -exclude '.*' <"${TESTDATA}/source.go.txt"
+        else
+            run_cli fmt -exclude '.*' - <"${TESTDATA}/source.go.txt"
+        fi
+
+        [ "${status}" -eq 0 ]
+        [ "${output}" = "$(<"${TESTDATA}/formatted.go.txt")"$'\n' ]
+        [ "${stderr}" = "" ]
+    done
+}
+
+@test "exclude rejects invalid regular expressions before processing files" {
+    cp -- "${TESTDATA}/source.go.txt" example.go
+
+    local command
+    for command in fmt lint; do
+        run_cli "${command}" -exclude '['
+
+        [ "${status}" -eq 2 ]
+        [ "${output}" = "" ]
+        [ "${stderr%%$'\n'*}" = "invalid value \"[\" for flag -exclude: error parsing regexp: missing closing ]: \`[\`" ]
+        cmp -- "${TESTDATA}/source.go.txt" example.go
+    done
+}
+
+@test "exclude requires a value" {
+    local command
+    for command in fmt lint; do
+        run_cli "${command}" -exclude
+
+        [ "${status}" -eq 2 ]
+        [ "${output}" = "" ]
+        [ "${stderr%%$'\n'*}" = 'flag needs an argument: -exclude' ]
+    done
+}
+
 @test "lint checks the current package when no pattern is given" {
     prepare_lint_module
 
@@ -232,6 +339,96 @@ $(<"${TESTDATA}/fmt-help.txt")" ]
     [ "${output}" = "" ]
     # The Go package loader supplies toolchain-specific syntax diagnostics.
     [[ "${stderr}" == *'/nested/broken_test.go:'* ]]
+}
+
+@test "lint -exclude defaults to the current package and preserves analysis flags" {
+    prepare_lint_module
+    printf 'package example\n\nfunc results() (int, int, int) { return 0, 0, 0 }\n' >example.go
+
+    run_cli lint -exclude '^example\.go$' -namedReturns
+
+    [ "${status}" -eq 0 ]
+    [ "${output}" = "" ]
+    [ "${stderr}" = "" ]
+
+    run_cli lint --exclude='^example\.go$' -c 1 -json --
+
+    [ "${status}" -eq 0 ]
+    [ "${output}" = $'{}\n' ]
+    [ "${stderr}" = "" ]
+}
+
+@test "lint -exclude filters findings in source and test files with repeated patterns" {
+    prepare_lint_module
+    printf 'package example\n\nfunc results() (int, int, int) { return 0, 0, 0 }\n' >example.go
+    printf 'package nested\n\nfunc results() (int, int, int) { return 0, 0, 0 }\n' >nested/broken_test.go
+
+    run_cli lint -exclude '^example\.go$' ./...
+
+    [ "${status}" -eq 3 ]
+    [ "${output}" = "" ]
+    [[ "${stderr}" == "${BATS_TEST_TMPDIR}/nested/broken_test.go:"* ]]
+    [[ "${stderr}" != *$'\n'* ]]
+
+    run_cli lint -exclude '^example\.go$' -exclude='_test\.go$' ./...
+
+    [ "${status}" -eq 0 ]
+    [ "${output}" = "" ]
+    [ "${stderr}" = "" ]
+}
+
+@test "lint -exclude uses physical paths from the current subdirectory" {
+    prepare_lint_module
+    printf 'package nested\n\n//line virtual.go:500\nfunc results() (int, int, int) { return 0, 0, 0 }\n' >nested/broken_test.go
+    cd nested
+
+    run_cli lint -exclude '^virtual\.go$' .
+
+    [ "${status}" -eq 3 ]
+    [ "${output}" = "" ]
+    [[ "${stderr}" == *'/virtual.go:500:'* ]]
+
+    run_cli lint -exclude '^broken_test\.go$'
+
+    [ "${status}" -eq 0 ]
+    [ "${output}" = "" ]
+    [ "${stderr}" = "" ]
+}
+
+@test "lint -exclude preserves package load errors in matching files" {
+    prepare_lint_module
+
+    run_cli lint -exclude '.*' ./...
+
+    [ "${status}" -eq 1 ]
+    [ "${output}" = "" ]
+    [[ "${stderr}" == *'/nested/broken_test.go:'* ]]
+}
+
+@test "exclude combines with since for formatting and lint findings" {
+    prepare_lint_module
+    prepare_git_repository
+    cp -- "${TESTDATA}/source.go.txt" example.go
+    printf 'package example\n\nfunc results() (int, int, int) { return 0, 0, 0 }\n' >example_test.go
+
+    run_cli fmt -since HEAD -exclude '^example\.go$' -w .
+
+    [ "${status}" -eq 0 ]
+    [ "${output}" = "" ]
+    [ "${stderr}" = "" ]
+    cmp -- "${TESTDATA}/source.go.txt" example.go
+
+    run_cli lint -exclude '_test\.go$' -since HEAD
+
+    [ "${status}" -eq 0 ]
+    [ "${output}" = "" ]
+    [ "${stderr}" = "" ]
+
+    run_cli lint -since HEAD -exclude '^example\.go$'
+
+    [ "${status}" -eq 3 ]
+    [ "${output}" = "" ]
+    [[ "${stderr}" == "${BATS_TEST_TMPDIR}/example_test.go:3:"* ]]
 }
 
 @test "lint enables structReturn by default and supports selecting or disabling it" {

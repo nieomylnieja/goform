@@ -6,6 +6,7 @@ import (
 	"os"
 	"strings"
 
+	"github.com/nieomylnieja/goform/internal/exclude"
 	"github.com/nieomylnieja/goform/internal/gitdiff"
 
 	"golang.org/x/tools/go/analysis"
@@ -18,6 +19,8 @@ func RunCommand(args []string) {
 	// The Go analysis driver reads process arguments and flags directly.
 	os.Args = append([]string{"goform lint"}, args...)
 	flag.CommandLine = flag.NewFlagSet(os.Args[0], flag.ExitOnError)
+	var excluded exclude.Patterns
+	flag.Func("exclude", "exclude findings in files matching path `regexp` (repeatable)", excluded.Add)
 	var changed gitdiff.Lines
 	flag.Func(
 		"since",
@@ -28,20 +31,28 @@ func RunCommand(args []string) {
 			return err
 		},
 	)
-	multichecker.Main(
-		filterDiagnostics(assertCheck, &changed),
-		filterDiagnostics(fixtureData, &changed),
-		filterDiagnostics(namedReturns, &changed),
-		filterDiagnostics(receiverNames, &changed),
-		filterDiagnostics(structReturn, &changed),
-		filterDiagnostics(valueReceiver, &changed),
-	)
+	analyzers := []*analysis.Analyzer{
+		assertCheck,
+		fixtureData,
+		namedReturns,
+		receiverNames,
+		structReturn,
+		valueReceiver,
+	}
+	for i, analyzer := range analyzers {
+		analyzers[i] = filterDiagnostics(analyzer, &changed, &excluded)
+	}
+	multichecker.Main(analyzers...)
 }
 
-func filterDiagnostics(analyzer *analysis.Analyzer, changed *gitdiff.Lines) *analysis.Analyzer {
+func filterDiagnostics(
+	analyzer *analysis.Analyzer,
+	changed *gitdiff.Lines,
+	excluded *exclude.Patterns,
+) *analysis.Analyzer {
 	filtered := *analyzer
 	filtered.Run = func(pass *analysis.Pass) (any, error) {
-		if *changed == nil {
+		if *changed == nil && len(*excluded) == 0 {
 			return analyzer.Run(pass)
 		}
 		filteredPass := *pass
@@ -53,7 +64,12 @@ func filterDiagnostics(analyzer *analysis.Analyzer, changed *gitdiff.Lines) *ana
 				positionErr = err
 				return
 			}
-			if changed.Contains(pos.Filename, pos.Line) {
+			skip, err := excluded.Match(pos.Filename)
+			if err != nil {
+				positionErr = err
+				return
+			}
+			if !skip && (*changed == nil || changed.Contains(pos.Filename, pos.Line)) {
 				pass.Report(diagnostic)
 			}
 		}
@@ -67,7 +83,7 @@ func filterDiagnostics(analyzer *analysis.Analyzer, changed *gitdiff.Lines) *ana
 }
 
 func defaultPackage(args []string) []string {
-	since := false
+	defaultCurrent := false
 	for i := 0; i < len(args); i++ {
 		arg := args[i]
 		if arg == "--" {
@@ -80,10 +96,10 @@ func defaultPackage(args []string) []string {
 			return args
 		}
 		name, _, hasValue := strings.Cut(strings.TrimLeft(arg, "-"), "=")
-		since = since || name == "since"
+		defaultCurrent = defaultCurrent || name == "since" || name == "exclude"
 		// These value-taking flags belong to the pinned x/tools analysis driver.
 		switch name {
-		case "since", "c", "cpuprofile", "debug", "memprofile", "tags", "trace":
+		case "exclude", "since", "c", "cpuprofile", "debug", "memprofile", "tags", "trace":
 			if !hasValue {
 				if i+1 == len(args) {
 					return args
@@ -92,7 +108,7 @@ func defaultPackage(args []string) []string {
 			}
 		}
 	}
-	if len(args) == 0 || since {
+	if len(args) == 0 || defaultCurrent {
 		return append(args, ".")
 	}
 	return args

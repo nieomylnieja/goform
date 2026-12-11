@@ -82,6 +82,26 @@ Pass Go package patterns to check other packages.
 goform lint ./...
 ```
 
+### Excluding files
+
+Use `-exclude <regexp>` with either command to exclude files by path.
+Repeat the flag to exclude files that match any of the expressions.
+Patterns use Go regular expression syntax, as in golangci-lint path exclusions.
+They match cleaned paths relative to the current working directory, with `/`
+as the separator and no leading `./`. Use `^` and `$` to anchor a match.
+
+```sh
+goform fmt -exclude '(^|/)testdata/' -exclude '_test\.go$' -w .
+goform lint -exclude '^internal/legacy/' ./...
+```
+
+The formatter skips matching files, including explicit file arguments, before
+reading or writing their contents. It ignores exclusions for standard input.
+Symlink files match their link paths. The linter filters findings by their
+physical source paths, even when `//line` directives change displayed locations.
+It still loads and analyzes complete packages, so package-loading and analysis
+errors remain visible. Exclusions also apply with `-since`.
+
 ### Changes since a Git ref
 
 Use `-since <ref>` to restrict either command to lines changed since the common
