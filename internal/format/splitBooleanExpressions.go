@@ -15,7 +15,7 @@ func (splitBooleanExpressions) edits(s source) []editGroup {
 		if !ok || s.line(expr.Pos()) == s.line(expr.End()) {
 			return true
 		}
-		if _, parentIsBoolean := booleanBinary(stack[len(stack)-1]); parentIsBoolean {
+		if parent, parentIsBoolean := booleanBinary(stack[len(stack)-1]); parentIsBoolean && parent.Op == expr.Op {
 			return true
 		}
 		changes := splitBooleanExpression(s, expr)
@@ -34,7 +34,7 @@ type booleanOperand struct {
 }
 
 func splitBooleanExpression(s source, expr *ast.BinaryExpr) []edit {
-	operands := appendBooleanOperands(nil, expr, token.NoPos)
+	operands := appendBooleanOperands(nil, expr, token.NoPos, expr.Op)
 	indent := s.indentation(expr.Pos()) + "\t"
 	for _, operand := range operands {
 		if s.line(operand.operatorEnd) != s.line(operand.expr.Pos()) {
@@ -60,10 +60,15 @@ func splitBooleanExpression(s source, expr *ast.BinaryExpr) []edit {
 	return edits
 }
 
-func appendBooleanOperands(operands []booleanOperand, expr ast.Expr, operatorEnd token.Pos) []booleanOperand {
-	if binary, ok := booleanBinary(expr); ok {
-		operands = appendBooleanOperands(operands, binary.X, operatorEnd)
-		return appendBooleanOperands(operands, binary.Y, binary.OpPos+2)
+func appendBooleanOperands(
+	operands []booleanOperand,
+	expr ast.Expr,
+	operatorEnd token.Pos,
+	operator token.Token,
+) []booleanOperand {
+	if binary, ok := booleanBinary(expr); ok && binary.Op == operator {
+		operands = appendBooleanOperands(operands, binary.X, operatorEnd, operator)
+		return appendBooleanOperands(operands, binary.Y, binary.OpPos+2, operator)
 	}
 	if operatorEnd.IsValid() {
 		return append(operands, booleanOperand{expr: expr, operatorEnd: operatorEnd})

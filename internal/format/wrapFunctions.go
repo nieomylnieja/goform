@@ -171,5 +171,5 @@ func (r wrapFunctions) needsWrap(s source, list delimitedList, end token.Pos) bo
 
 func (wrapFunctions) columns(line []byte) int {
 	line = bytes.TrimSuffix(line, []byte{'\r'})
-	return utf8.RuneCount(line) + 7*bytes.Count(line, []byte{'\t'})
+	return utf8.RuneCount(line)
 }

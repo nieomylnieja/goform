@@ -448,7 +448,7 @@ var envelope = model.Envelope{
 ### Input
 
 ```go
-var options = model.Options{Label: render("Use a long label to verify that this call wraps and the enclosing struct literal then splits", true), Limit: 10}
+var options = model.Options{Label: render("Use a longer label to verify that this function call wraps and the enclosing struct literal then splits", true), Limit: 10}
 ```
 
 ### Want
@@ -456,7 +456,7 @@ var options = model.Options{Label: render("Use a long label to verify that this 
 ```go
 var options = model.Options{
 	Label: render(
-		"Use a long label to verify that this call wraps and the enclosing struct literal then splits",
+		"Use a longer label to verify that this function call wraps and the enclosing struct literal then splits",
 		true,
 	),
 	Limit: 10,

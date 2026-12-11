@@ -1591,8 +1591,7 @@ func f(a, b, c bool) int {
 ```go
 func f(a, b, c bool) int {
 	switch {
-	case a &&
-		b ||
+	case a && b ||
 		c:
 		switch {
 		case b:

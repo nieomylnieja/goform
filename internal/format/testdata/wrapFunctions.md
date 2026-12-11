@@ -1,7 +1,69 @@
 # wrapFunctions
 
 <!-- markdownlint-configure-file { "MD013": { "code_blocks": false } } -->
-<!-- cspell:ignoreRegExp /é{104}x?/g -->
+<!-- cspell:ignoreRegExp /é{111}x?/g -->
+
+## preserve logging chain below 120 characters
+
+### Input
+
+```go
+func f() {
+	if true {
+		if observed.SubscriptionID != subscriptionID || observed.ID != customerID || observed.PackageUnits < 1 {
+			log.Ctx(ctx).Debug().
+				Str("customer_id", customerID).
+				Str("subscription_id", subscriptionID).
+				Str("current_customer_id", observed.ID).
+				Str("current_subscription_id", observed.SubscriptionID).
+				Int64("package_units", observed.PackageUnits).
+				Msg("Skipping cancellation event because the managed subscription changed or has no paid packages")
+			return nil
+		}
+	}
+}
+```
+
+### Want
+
+```go
+func f() {
+	if true {
+		if observed.SubscriptionID != subscriptionID || observed.ID != customerID || observed.PackageUnits < 1 {
+			log.Ctx(ctx).Debug().
+				Str("customer_id", customerID).
+				Str("subscription_id", subscriptionID).
+				Str("current_customer_id", observed.ID).
+				Str("current_subscription_id", observed.SubscriptionID).
+				Int64("package_units", observed.PackageUnits).
+				Msg("Skipping cancellation event because the managed subscription changed or has no paid packages")
+			return nil
+		}
+	}
+}
+```
+
+## preserve error chain below 120 characters
+
+### Input
+
+```go
+func f() {
+	if true {
+		return models.Cancellation{}, apierrors.ErrForbidden("Organization administrator access is required").WithError(err)
+	}
+}
+```
+
+### Want
+
+```go
+func f() {
+	if true {
+		return models.Cancellation{}, apierrors.ErrForbidden("Organization administrator access is required").WithError(err)
+	}
+}
+```
 
 ## long method signature
 
@@ -403,7 +465,7 @@ func f() bool {
 
 ```go
 func f() bool {
-	return check("xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx") && healthy(
+	return check("xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx") && healthy(
 		1,
 	)
 }
@@ -414,7 +476,7 @@ func f() bool {
 ```go
 func f() bool {
 	return check(
-		"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+		"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
 	) &&
 		healthy(
 			1,
@@ -422,13 +484,13 @@ func f() bool {
 }
 ```
 
-## indented Unicode call at 120 columns
+## indented Unicode call at 120 characters
 
 ### Input
 
 ```go
 func f() {
-	call("éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé")
+	call("ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé")
 }
 ```
 
@@ -436,17 +498,17 @@ func f() {
 
 ```go
 func f() {
-	call("éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé")
+	call("ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé")
 }
 ```
 
-## indented Unicode call at 121 columns
+## indented Unicode call at 121 characters
 
 ### Input
 
 ```go
 func f() {
-	call("ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééx")
+	call("éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééx")
 }
 ```
 
@@ -455,7 +517,7 @@ func f() {
 ```go
 func f() {
 	call(
-		"ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééx",
+		"éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééx",
 	)
 }
 ```
@@ -516,7 +578,7 @@ var  value=  42
 var  value=  42
 
 func f() {
-	target("xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", 1+2)
+	target("xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", 1+2)
 	other(1,2)
 }
 ```
@@ -528,7 +590,7 @@ var  value=  42
 
 func f() {
 	target(
-		"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+		"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
 		1+2,
 	)
 	other(1,2)
@@ -541,7 +603,7 @@ func f() {
 
 ```go
 func f() {
-	target("xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", func() {
+	target("xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", func() {
 		use(`first line
 		keep this indentation`)
 		first() /* keep this
@@ -555,7 +617,7 @@ func f() {
 ```go
 func f() {
 	target(
-		"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+		"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
 		func() {
 			use(`first line
 		keep this indentation`)
