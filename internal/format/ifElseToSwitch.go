@@ -173,7 +173,8 @@ func (c *switchConditionTypes) initializersNeedBlock(stack []ast.Node, initializ
 }
 
 type switchConditionTypes struct {
-	info types.Info
+	info     types.Info
+	importer types.Importer
 }
 
 func (c *switchConditionTypes) resolve(s source) {
@@ -186,7 +187,7 @@ func (c *switchConditionTypes) resolve(s source) {
 	c.info.Uses = make(map[*ast.Ident]types.Object)
 	c.info.Defs = make(map[*ast.Ident]types.Object)
 	c.info.Scopes = make(map[ast.Node]*types.Scope)
-	config := types.Config{Error: func(error) {}}
+	config := types.Config{Importer: c.importer, Error: func(error) {}}
 	_, _ = config.Check(s.tree.Name.Name, files, []*ast.File{s.tree}, &c.info)
 }
 
