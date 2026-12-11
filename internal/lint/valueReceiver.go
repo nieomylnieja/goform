@@ -30,7 +30,6 @@ func runValueReceiver(pass *analysis.Pass) (any, error) {
 			if !ok || method.Recv == nil {
 				continue
 			}
-			//nolint:revive // A type-checked method declaration always has a signature.
 			signature := pass.TypesInfo.Defs[method.Name].Type().(*types.Signature)
 			receiver := signature.Recv()
 			named, pointer := receiverNamedType(receiver.Type())
@@ -272,7 +271,6 @@ func receiverCallsOwnMethod(pass *analysis.Pass, receiver *ast.Ident, method *as
 			return false
 		}
 		selection := pass.TypesInfo.Selections[method]
-		//nolint:revive // The caller excludes fields, so this selection refers to a method.
 		signature := selection.Obj().Type().(*types.Signature)
 		target, _ := receiverNamedType(signature.Recv().Type())
 		source, _ := receiverNamedType(pass.TypesInfo.TypeOf(receiver))
