@@ -89,7 +89,6 @@ Repeat the flag to exclude files that match any of the expressions.
 Patterns use Go regular expression syntax, as in golangci-lint path exclusions.
 They match cleaned paths relative to the current working directory, with `/`
 as the separator and no leading `./`. Use `^` and `$` to anchor a match.
-Paths on another Windows volume use slash-separated absolute paths.
 
 ```sh
 goform fmt -exclude '(^|/)testdata/' -exclude '_test\.go$' -w .

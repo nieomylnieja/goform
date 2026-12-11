@@ -21,8 +21,8 @@ func (p *Patterns) Add(expression string) error {
 	return nil
 }
 
-// Match checks the cleaned, slash-separated path relative to the working directory.
-// Paths on another Windows volume remain absolute. It does not resolve symlinks.
+// Match checks the cleaned path relative to the working directory.
+// It does not resolve symlinks.
 func (p Patterns) Match(path string) (bool, error) {
 	if len(p) == 0 {
 		return false, nil
@@ -37,10 +37,8 @@ func (p Patterns) Match(path string) (bool, error) {
 	}
 	path, err = filepath.Rel(dir, absolute)
 	if err != nil {
-		// Files on another Windows volume cannot have a relative path.
-		path = absolute
+		return false, err
 	}
-	path = filepath.ToSlash(filepath.Clean(path))
 	for _, pattern := range p {
 		if pattern.MatchString(path) {
 			return true, nil

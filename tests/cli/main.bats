@@ -211,11 +211,12 @@ $(<"${TESTDATA}/fmt-help.txt")" ]
 }
 
 @test "fmt -exclude normalizes explicit relative and absolute paths" {
-    mkdir nested
-    printf 'not Go source\n' >nested/example.go
+    mkdir -p project/nested
+    printf 'not Go source\n' >project/nested/example.go
+    cd project
 
     local path
-    for path in ./nested/../nested/example.go "${BATS_TEST_TMPDIR}/nested/example.go"; do
+    for path in ./nested/../nested/example.go ../project/nested/example.go "${BATS_TEST_TMPDIR}/project/nested/example.go"; do
         run_cli fmt -exclude '^nested/example\.go$' -w "${path}"
 
         [ "${status}" -eq 0 ]

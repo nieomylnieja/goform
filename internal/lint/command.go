@@ -31,14 +31,18 @@ func RunCommand(args []string) {
 			return err
 		},
 	)
-	multichecker.Main(
-		filterDiagnostics(assertCheck, &changed, &excluded),
-		filterDiagnostics(fixtureData, &changed, &excluded),
-		filterDiagnostics(namedReturns, &changed, &excluded),
-		filterDiagnostics(receiverNames, &changed, &excluded),
-		filterDiagnostics(structReturn, &changed, &excluded),
-		filterDiagnostics(valueReceiver, &changed, &excluded),
-	)
+	analyzers := []*analysis.Analyzer{
+		assertCheck,
+		fixtureData,
+		namedReturns,
+		receiverNames,
+		structReturn,
+		valueReceiver,
+	}
+	for i, analyzer := range analyzers {
+		analyzers[i] = filterDiagnostics(analyzer, &changed, &excluded)
+	}
+	multichecker.Main(analyzers...)
 }
 
 func filterDiagnostics(
